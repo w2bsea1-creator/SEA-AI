@@ -19,15 +19,27 @@
   const input = $("#input");
   const sendBtn = $("#sendBtn");
   const swatches = document.querySelectorAll(".swatch");
+  const micBtn = $("#micBtn");
+  const modelSelect = $("#modelSelect");
+  const ttsBtn = $("#ttsBtn");
+  const exportBtn = $("#exportBtn");
+  const exportMenu = $("#exportMenu");
+  const imgViewer = $("#imgViewer");
+  const toastEl = $("#toast");
 
   /* ---------- State ---------- */
   const LS_CHATS = "sea_ai_chats_v1";
   const LS_THEME = "sea_ai_theme_v1";
+  const LS_MODEL = "sea_ai_model_v1";
+  const LS_TTS = "sea_ai_tts_v1";
   let chats = [];            // [{id,title,messages:[{role,content}]}]
   let activeId = null;
   let streaming = false;
   let abortCtrl = null;
   let welcomed = false;
+  let ttsOn = false;
+  let listening = false;
+  let recognition = null;
 
   const SYSTEM_PROMPT =
     "You are SEA AI, a helpful, friendly, highly capable AI assistant created by SEA. " +
@@ -47,6 +59,8 @@
         a1: getComputedStyle(document.documentElement).getPropertyValue("--a1").trim(),
         a2: getComputedStyle(document.documentElement).getPropertyValue("--a2").trim(),
       }));
+      localStorage.setItem(LS_MODEL, modelSelect.value);
+      localStorage.setItem(LS_TTS, ttsOn ? "1" : "0");
     } catch (_) {}
   }
 
@@ -55,7 +69,19 @@
       chats = JSON.parse(localStorage.getItem(LS_CHATS)) || [];
       const th = JSON.parse(localStorage.getItem(LS_THEME) || "null");
       if (th && th.a1) setTheme(th.a1, th.a2, false);
+      const m = localStorage.getItem(LS_MODEL);
+      if (m && modelSelect.querySelector(`option[value="${m}"]`)) modelSelect.value = m;
+      ttsOn = localStorage.getItem(LS_TTS) === "1";
     } catch (_) { chats = []; }
+  }
+
+  /* ---------- Toast ---------- */
+  let toastTimer = null;
+  function toast(msg, kind = "") {
+    toastEl.textContent = msg;
+    toastEl.className = kind ? "show " + kind : "show";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (toastEl.className = ""), 2600);
   }
 
   function setTheme(a1, a2, doSave = true) {
@@ -190,13 +216,20 @@
         </div>
       </div>`;
     const bubble = wrap.querySelector(".bubble");
-    bubble.innerHTML = m.pending
-      ? '<span class="typing"><i></i><i></i><i></i></span>'
-      : mdRender(m.content);
+    if (m.pending) {
+      bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+    } else if (m.type === "image") {
+      bubble.innerHTML = renderImageMsg(m);
+      const im = bubble.querySelector("img");
+      if (im) im.addEventListener("click", () => openViewer(im.src));
+    } else {
+      bubble.innerHTML = mdRender(m.content);
+    }
 
     wrap.querySelector(".copy").addEventListener("click", async (e) => {
       try {
-        await navigator.clipboard.writeText(m.content || "");
+        const txt = m.type === "image" ? (m.imageUrl || m.prompt || "") : (m.content || "");
+        await navigator.clipboard.writeText(txt);
         e.target.textContent = "✓ Copied";
         setTimeout(() => (e.target.textContent = "⧉ Copy"), 1400);
       } catch (_) {}
@@ -218,6 +251,71 @@
 
   function scrollBottom() {
     chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  /* ---------- Image messages ---------- */
+  function renderImageMsg(m) {
+    if (m.imageLoading) {
+      return `<div class="img-loading"><span class="spark"></span> Painting your imagination…</div>
+        <div class="img-caption">🎨 ${escapeHtml(m.prompt || "image")}</div>`;
+    }
+    if (m.imageError) {
+      return `<div class="img-loading">⚠️ Image failed — try again with /imagine</div>
+        <div class="img-caption">🎨 ${escapeHtml(m.prompt || "image")}</div>`;
+    }
+    return `<div class="img-wrap"><img src="${escapeHtml(m.imageUrl)}" alt="${escapeHtml(m.prompt || "generated image")}" loading="lazy"></div>
+      <div class="img-caption">🎨 ${escapeHtml(m.prompt || "")} · <a href="${escapeHtml(m.imageUrl)}" target="_blank" rel="noopener">open full size</a></div>`;
+  }
+
+  function openViewer(src) {
+    if (!imgViewer) return;
+    imgViewer.querySelector("img").src = src;
+    imgViewer.classList.add("show");
+  }
+
+  function buildImageUrl(prompt) {
+    const seed = Math.floor(Math.random() * 999999);
+    return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}&model=flux`;
+  }
+
+  async function handleImagine(prompt) {
+    const c = currentChat();
+    if (!c) return;
+    const msg = {
+      role: "assistant", type: "image", prompt,
+      imageUrl: "", imageLoading: true, imageError: false,
+    };
+    c.messages.push(msg);
+    emptyState.classList.add("hidden");
+    const node = msgNode(msg);
+    messagesEl.appendChild(node);
+    scrollBottom();
+    save();
+
+    const url = buildImageUrl(prompt);
+    // preload to know success/failure
+    const img = new Image();
+    img.onload = () => {
+      msg.imageLoading = false;
+      msg.imageUrl = url;
+      const b = node.querySelector(".bubble");
+      if (b) {
+        b.innerHTML = renderImageMsg(msg);
+        b.querySelector("img")?.addEventListener("click", () => openViewer(url));
+      }
+      save();
+      scrollBottom();
+      speakIfOn("Here's the image you asked for.");
+    };
+    img.onerror = () => {
+      msg.imageLoading = false;
+      msg.imageError = true;
+      const b = node.querySelector(".bubble");
+      if (b) b.innerHTML = renderImageMsg(msg);
+      save();
+      toast("Image generation failed — try again", "err");
+    };
+    img.src = url;
   }
 
   /* ---------- Voice: WELCOME TO SEA AI ---------- */
@@ -247,6 +345,110 @@
     window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
   }
 
+  /* ---------- TTS: AI replies spoken aloud ---------- */
+  function speakIfOn(text) {
+    if (!ttsOn || !("speechSynthesis" in window) || !text) return;
+    try {
+      window.speechSynthesis.cancel();
+      // strip markdown/code for natural speech
+      const clean = text
+        .replace(/```[\s\S]*?```/g, " code block omitted ")
+        .replace(/`([^`]+)`/g, "$1")
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+        .replace(/[#*_>~]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 1200);
+      const u = new SpeechSynthesisUtterance(clean);
+      u.rate = 1.0;
+      u.pitch = 1.05;
+      const voices = window.speechSynthesis.getVoices();
+      const pref =
+        voices.find((v) => /en[-_](US|GB)/i.test(v.lang) && /female|zira|samantha/i.test(v.name)) ||
+        voices.find((v) => /^en/i.test(v.lang) && /google/i.test(v.name)) ||
+        voices.find((v) => /^en/i.test(v.lang));
+      if (pref) u.voice = pref;
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  function setTts(on) {
+    ttsOn = on;
+    ttsBtn.classList.toggle("active-tts", on);
+    ttsBtn.setAttribute("aria-pressed", String(on));
+    ttsBtn.title = "AI voice: " + (on ? "ON" : "OFF");
+    ttsBtn.querySelector(".ic-vol-on").style.display = on ? "block" : "none";
+    ttsBtn.querySelector(".ic-vol-off").style.display = on ? "none" : "block";
+    if (!on && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    save();
+    toast(on ? "🔊 AI voice ON — replies will be spoken" : "🔇 AI voice OFF", on ? "ok" : "");
+  }
+
+  /* ---------- Voice input (mic → text) ---------- */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function initRecognition() {
+    if (!SR) {
+      micBtn.disabled = true;
+      micBtn.title = "Voice input not supported in this browser";
+      return;
+    }
+    recognition = new SR();
+    recognition.lang = "en-US";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+
+    let baseText = "";
+
+    recognition.onstart = () => {
+      listening = true;
+      micBtn.classList.add("listening");
+      baseText = input.value ? input.value.replace(/\s*$/, "") + " " : "";
+      toast("🎙️ Listening… speak now", "ok");
+    };
+    recognition.onresult = (e) => {
+      let interim = "", final = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) final += r[0].transcript;
+        else interim += r[0].transcript;
+      }
+      input.value = (baseText + (final || interim)).trimStart();
+      autoGrow();
+    };
+    recognition.onerror = (e) => {
+      stopListeningUI();
+      if (e.error === "not-allowed") toast("Mic permission denied", "err");
+      else if (e.error !== "aborted" && e.error !== "no-speech") toast("Mic error: " + e.error, "err");
+    };
+    recognition.onend = () => {
+      stopListeningUI();
+      // if we got text, focus input so user can edit/send
+      if (input.value.trim()) input.focus();
+    };
+  }
+
+  function stopListeningUI() {
+    listening = false;
+    micBtn.classList.remove("listening");
+  }
+
+  function toggleMic() {
+    if (!recognition) { toast("Voice input not supported here", "err"); return; }
+    if (listening) {
+      try { recognition.stop(); } catch (_) {}
+      stopListeningUI();
+      return;
+    }
+    try {
+      recognition.start();
+    } catch (_) {
+      // already started
+    }
+  }
+
   function enterApp(withVoice = true) {
     splash.classList.add("hide");
     splash.setAttribute("aria-hidden", "true");
@@ -258,7 +460,7 @@
   async function askAI(history) {
     abortCtrl = new AbortController();
     const body = {
-      model: "openai",
+      model: modelSelect.value || "openai-fast",
       messages: [{ role: "system", content: SYSTEM_PROMPT }, ...history],
       stream: true,
       referrer: "sea-ai-app",
@@ -342,6 +544,23 @@
     } else if (!c.messages.length || c.messages[c.messages.length - 1].role !== "user") {
       return;
     }
+
+    // /imagine → image generation (no LLM call) — works with optional emoji prefix
+    const imagineMatch = !reuseLastUser && text.match(/(?:^|\s)\/imagine\s+([\s\S]+)/i);
+    if (imagineMatch) {
+      input.value = "";
+      autoGrow();
+      renderHistory();
+      // render the user message we just pushed
+      if (!reuseLastUser) {
+        messagesEl.appendChild(msgNode(c.messages[c.messages.length - 1]));
+        scrollBottom();
+      }
+      save();
+      handleImagine(imagineMatch[1].trim());
+      input.focus();
+      return;
+    }
     const pending = { role: "assistant", content: "", pending: true };
     c.messages.push(pending);
     input.value = "";
@@ -403,6 +622,10 @@
       renderHistory();
       scrollBottom();
       input.focus();
+      // speak the reply if voice mode is on
+      if (ttsOn && pending.content && !pending.content.startsWith("⚠️")) {
+        speakIfOn(pending.content);
+      }
     }
   }
 
@@ -455,6 +678,81 @@
   });
   replayVoiceBtn.addEventListener("click", speakWelcome);
 
+  // --- Advanced pack handlers ---
+  micBtn.addEventListener("click", toggleMic);
+  ttsBtn.addEventListener("click", () => setTts(!ttsOn));
+  modelSelect.addEventListener("change", () => {
+    save();
+    toast("Model → " + modelSelect.options[modelSelect.selectedIndex].text, "ok");
+  });
+
+  // export menu
+  exportBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    exportMenu.classList.toggle("show");
+  });
+  document.addEventListener("click", (e) => {
+    if (!exportMenu.contains(e.target) && e.target !== exportBtn) {
+      exportMenu.classList.remove("show");
+    }
+  });
+  exportMenu.querySelectorAll("button[data-fmt]").forEach((b) =>
+    b.addEventListener("click", () => {
+      exportChat(b.dataset.fmt);
+      exportMenu.classList.remove("show");
+    })
+  );
+
+  // image viewer close
+  imgViewer?.addEventListener("click", () => imgViewer.classList.remove("show"));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      imgViewer?.classList.remove("show");
+      exportMenu.classList.remove("show");
+      closeSidebar();
+    }
+  });
+
+  /* ---------- Chat export ---------- */
+  function exportChat(fmt) {
+    const c = currentChat();
+    if (!c || !c.messages.length) { toast("Nothing to export", "err"); return; }
+    let content = "", mime = "text/plain", ext = "txt";
+
+    if (fmt === "md") {
+      ext = "md"; mime = "text/markdown";
+      content = `# SEA AI Chat — ${c.title}\n\n`;
+      content += `> Exported from SEA AI · Powered by SEA\n\n`;
+      c.messages.forEach((m) => {
+        const who = m.role === "user" ? "🧑 You" : "🤖 SEA AI";
+        if (m.type === "image") content += `### ${who}\n\n![${m.prompt || "image"}](${m.imageUrl || ""})\n\n`;
+        else content += `### ${who}\n\n${m.content}\n\n`;
+      });
+    } else if (fmt === "json") {
+      ext = "json"; mime = "application/json";
+      content = JSON.stringify({ app: "SEA AI", title: c.title, exportedAt: new Date().toISOString(), messages: c.messages.filter(m => m.type !== "image" || m.imageUrl) }, null, 2);
+    } else { // txt
+      ext = "txt";
+      content = `SEA AI Chat — ${c.title}\n${"=".repeat(40)}\n\n`;
+      c.messages.forEach((m) => {
+        const who = m.role === "user" ? "You" : "SEA AI";
+        if (m.type === "image") content += `[${who}] Image: ${m.prompt || ""} (${m.imageUrl || "n/a"})\n\n`;
+        else content += `[${who}]\n${m.content}\n\n`;
+      });
+      content += "— POWERED BY SEA —\n";
+    }
+
+    const blob = new Blob([content], { type: mime + ";charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `sea-ai-chat-${(c.title || "chat").replace(/[^\w\-]+/g, "_").slice(0, 30)}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast("⬇️ Chat exported as ." + ext, "ok");
+  }
+
   sendBtn.addEventListener("click", () => sendMessage());
   input.addEventListener("input", autoGrow);
   input.addEventListener("keydown", (e) => {
@@ -479,4 +777,12 @@
   // set default active swatch
   const curA1 = getComputedStyle(document.documentElement).getPropertyValue("--a1").trim();
   swatches.forEach((s) => s.classList.toggle("active", s.dataset.a1 === curA1));
+  // restore TTS button UI (no toast on load)
+  ttsBtn.classList.toggle("active-tts", ttsOn);
+  ttsBtn.setAttribute("aria-pressed", String(ttsOn));
+  ttsBtn.title = "AI voice: " + (ttsOn ? "ON" : "OFF");
+  ttsBtn.querySelector(".ic-vol-on").style.display = ttsOn ? "block" : "none";
+  ttsBtn.querySelector(".ic-vol-off").style.display = ttsOn ? "none" : "block";
+  // voice input
+  initRecognition();
 })();

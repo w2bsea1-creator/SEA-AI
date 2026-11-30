@@ -7,6 +7,7 @@
 
 ## ✨ Features
 
+### 🌊 Core
 - 🎨 **Master-level GUI** — glassmorphism, aurora gradients, animated multi-color theme
 - 📱 **Fully responsive** — mobile drawer sidebar + laptop wide layout
 - 🗣️ **Human-like voice welcome** — “WELCOME TO SEA AI” speaks on visit (Web Speech API)
@@ -15,6 +16,15 @@
 - 🕘 **Chat history** — saved locally, new chat / delete / clear
 - 🎛️ **5 accent themes** — cyan, violet, pink, green, amber
 - ⬇️ **Footer** — `POWERED BY SEA` at the end of the page
+
+### 🔥 Advanced Pack
+- 🎙️ **Voice input** — mic button, speak your question (Web Speech API)
+- 🔊 **AI voice replies** — toggle so SEA AI *speaks* every answer
+- 🖼️ **Image generation** — type `/imagine a futuristic city` → AI paints it (Pollinations Flux)
+- 🧠 **5 AI models** — SEA Fast, GPT-6 Luna, gpt-oss, gpt-oss-20b, Reasoning (switcher in top bar)
+- 📲 **PWA** — installable on mobile/desktop, offline app shell (manifest + service worker)
+- ⬇️ **Chat export** — Markdown / Text / JSON download
+- 🔍 **Image viewer** — click any generated image to view full screen
 
 ## 🚀 Deploy
 
