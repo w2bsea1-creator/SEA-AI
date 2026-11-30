@@ -363,7 +363,8 @@
 
   function buildImageUrl(prompt) {
     const seed = Math.floor(Math.random() * 999999);
-    return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}&model=flux`;
+    // same-origin proxy first (works in restricted previews); direct is the fallback in handleImagine
+    return { proxy: `/api/image?prompt=${encodeURIComponent(prompt)}&seed=${seed}`, direct: `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}&model=flux` };
   }
 
   async function handleImagine(prompt) {
@@ -381,22 +382,28 @@
     bumpStat("image", 0);
     save();
 
-    const url = buildImageUrl(prompt);
-    // preload to know success/failure
+    const urls = buildImageUrl(prompt);
+    let triedDirect = false;
+    // preload to know success/failure; proxy first, direct fallback
     const img = new Image();
     img.onload = () => {
       msg.imageLoading = false;
-      msg.imageUrl = url;
+      msg.imageUrl = img.src;
       const b = node.querySelector(".bubble");
       if (b) {
         b.innerHTML = renderImageMsg(msg);
-        b.querySelector("img")?.addEventListener("click", () => openViewer(url));
+        b.querySelector("img")?.addEventListener("click", () => openViewer(img.src));
       }
       save();
       scrollBottom();
       speakIfOn("Here's the image you asked for.");
     };
     img.onerror = () => {
+      if (!triedDirect) {
+        triedDirect = true;
+        img.src = urls.direct; // fall back to direct CDN
+        return;
+      }
       msg.imageLoading = false;
       msg.imageError = true;
       const b = node.querySelector(".bubble");
@@ -404,7 +411,7 @@
       save();
       toast("Image generation failed — try again", "err");
     };
-    img.src = url;
+    img.src = urls.proxy;
   }
 
   /* ---------- Voice: WELCOME TO SEA AI ---------- */
@@ -1085,12 +1092,21 @@ print("🌊 POWERED BY SEA")`,
 
   cmdkInput.addEventListener("input", () => buildCmdkItems(cmdkInput.value));
 
-  /* ---------- LIVE WEB SEARCH (free, CORS-friendly) ---------- */
+  /* ---------- LIVE WEB SEARCH (via same-origin proxy, direct fallback) ---------- */
   async function webSearch(query) {
-    const sources = [];
     const q = query.trim();
 
-    // 1) DuckDuckGo Instant Answer (CORS: *)
+    // Preferred: same-origin proxy (works even when iframe CSP blocks external fetch)
+    try {
+      const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+      if (r.ok) {
+        const j = await r.json();
+        if (Array.isArray(j.sources)) return j.sources.slice(0, 7);
+      }
+    } catch (_) {}
+
+    // Fallback: direct CORS-friendly APIs
+    const sources = [];
     try {
       const r = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=1`);
       const j = await r.json();
@@ -1103,7 +1119,6 @@ print("🌊 POWERED BY SEA")`,
       if (j.Answer) sources.push({ title: "Direct answer", url: "https://duckduckgo.com/?q=" + encodeURIComponent(q), snippet: String(j.Answer) });
     } catch (_) {}
 
-    // 2) Wikipedia summary (CORS: *)
     try {
       const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q.replace(/[^a-zA-Z0-9 ]/g, "").split(" ").slice(0, 4).join(" "))}`);
       if (r.ok) {
@@ -1111,18 +1126,6 @@ print("🌊 POWERED BY SEA")`,
         if (j.extract) sources.push({ title: j.title || "Wikipedia", url: j.content_urls?.desktop?.page || "https://wikipedia.org", snippet: j.extract });
       }
     } catch (_) {}
-
-    // 3) News RSS via rss2json (CORS ok) — only for news-ish queries
-    if (/(news|latest|today|update|202[4-9]|price|rate|weather|election|war|match|score)/i.test(q)) {
-      try {
-        const feed = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
-        const r = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed)}&count=5`);
-        const j = await r.json();
-        if (j.status === "ok") {
-          (j.items || []).forEach((it) => sources.push({ title: (it.title || "").slice(0, 90), url: it.link, snippet: (it.description || "").replace(/<[^>]+>/g, "").slice(0, 240) }));
-        }
-      } catch (_) {}
-    }
 
     return sources.slice(0, 7);
   }
@@ -1134,7 +1137,7 @@ print("🌊 POWERED BY SEA")`,
     ).join("\n\n") + "\n---\nUse these results when relevant. Cite sources inline as [title](url). If results are off-topic, ignore them and answer normally.";
   }
 
-  /* ---------- AI request (Pollinations — free, no key) ---------- */
+  /* ---------- AI request (same-origin proxy → direct fallback) ---------- */
   async function askAI(history, webSources) {
     abortCtrl = new AbortController();
     let sys = PERSONAS[personaSelect.value] || SYSTEM_PROMPT;
@@ -1146,56 +1149,80 @@ print("🌊 POWERED BY SEA")`,
       referrer: "sea-ai-app",
     };
 
-    // Try streaming first
-    try {
-      const res = await fetch("https://text.pollinations.ai/openai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: abortCtrl.signal,
-      });
-      if (res.ok && res.body) {
-        const reader = res.body.getReader();
-        const dec = new TextDecoder();
-        let buf = "", full = "";
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buf += dec.decode(value, { stream: true });
-          const parts = buf.split("\n");
-          buf = parts.pop();
-          for (const line of parts) {
-            const l = line.trim();
-            if (!l.startsWith("data:")) continue;
-            const data = l.slice(5).trim();
-            if (data === "[DONE]") continue;
-            try {
-              const j = JSON.parse(data);
-              const delta =
-                j.choices?.[0]?.delta?.content ??
-                j.choices?.[0]?.message?.content ?? "";
-              if (delta) { full += delta; yieldCb(full); }
-            } catch (_) {}
+    // Endpoints: same-origin proxy first (preview/Vercel), then direct (plain static hosts)
+    const endpoints = ["/api/ask", "https://text.pollinations.ai/openai"];
+    let lastErr = null;
+
+    for (const endpoint of endpoints) {
+      // ---- streaming attempt ----
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: abortCtrl.signal,
+        });
+        if (res.ok && res.body) {
+          const reader = res.body.getReader();
+          const dec = new TextDecoder();
+          let buf = "", full = "";
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const parts = buf.split("\n");
+            buf = parts.pop();
+            for (const line of parts) {
+              const l = line.trim();
+              if (!l.startsWith("data:")) continue;
+              const data = l.slice(5).trim();
+              if (data === "[DONE]") continue;
+              try {
+                const j = JSON.parse(data);
+                const delta =
+                  j.choices?.[0]?.delta?.content ??
+                  j.choices?.[0]?.message?.content ?? "";
+                if (delta) { full += delta; yieldCb(full); }
+              } catch (_) {}
+            }
           }
+          if (full) return full;
+        } else if (res.status === 404) {
+          lastErr = new Error("proxy missing (404)");
+          continue; // endpoint doesn't exist → try next
+        } else if (!res.ok) {
+          lastErr = new Error("AI request failed (" + res.status + ")");
+          // rate limits (402/429) etc. — still try next endpoint
+          continue;
         }
-        if (full) return full;
+      } catch (e) {
+        if (e.name === "AbortError") throw e;
+        lastErr = e;
+        continue; // network/CSP block → try next endpoint
       }
-    } catch (e) {
-      if (e.name === "AbortError") throw e;
+
+      // ---- non-streaming fallback for this endpoint ----
+      try {
+        const res2 = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...body, stream: false }),
+          signal: abortCtrl.signal,
+        });
+        if (res2.ok) {
+          const j = await res2.json();
+          const txt = j.choices?.[0]?.message?.content || "";
+          if (txt) { yieldCb(txt); return txt; }
+        } else {
+          lastErr = new Error("AI request failed (" + res2.status + ")");
+        }
+      } catch (e) {
+        if (e.name === "AbortError") throw e;
+        lastErr = e;
+      }
     }
 
-    // Fallback: non-streaming
-    const res2 = await fetch("https://text.pollinations.ai/openai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, stream: false }),
-      signal: abortCtrl.signal,
-    });
-    if (!res2.ok) throw new Error("AI request failed (" + res2.status + ")");
-    const j = await res2.json();
-    const txt = j.choices?.[0]?.message?.content || "";
-    yieldCb(txt);
-    return txt;
+    throw lastErr || new Error("All AI endpoints failed");
   }
 
   let yieldCb = () => {};
@@ -1304,8 +1331,9 @@ print("🌊 POWERED BY SEA")`,
         pending.content = pending.content || "⏹ Stopped.";
       } else {
         pending.pending = false;
-        pending.content = "⚠️ Connection problem — please try again in a moment.";
-        console.error(e);
+        const detail = e && e.message ? e.message : "unknown error";
+        pending.content = "⚠️ Connection problem — " + detail + ". Please try again in a moment.";
+        console.error("SEA AI ask error:", e);
       }
     } finally {
       streaming = false;

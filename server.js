@@ -1,0 +1,121 @@
+/* SEA AI — local/preview server: static files + same-origin /api proxy.
+   Why: the preview iframe can't reach external AI APIs directly (CSP/geo),
+   so the browser only talks to this server, and THIS server talks to the AI. */
+"use strict";
+const http = require("http");
+const https = require("https");
+const fs = require("fs");
+const path = require("path");
+const { pipeHttps, searchWeb } = require("./lib/ai");
+
+const PORT = Number(process.env.PORT) || 8090;
+const ROOT = __dirname;
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+};
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > 2 * 1024 * 1024) { reject(new Error("body too large")); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res, code, obj) {
+  const b = JSON.stringify(obj);
+  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache" });
+  res.end(b);
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+  const pathname = decodeURIComponent(url.pathname);
+
+  /* ---------- API: AI chat (SSE streaming proxy) ---------- */
+  if (pathname === "/api/ask" && req.method === "POST") {
+    try {
+      const raw = await readBody(req);
+      await pipeHttps(
+        "https://text.pollinations.ai/openai",
+        { "Content-Type": "application/json", "Content-Length": raw.length },
+        raw,
+        res
+      );
+    } catch (e) {
+      if (!res.headersSent) sendJson(res, 502, { error: String(e.message || e) });
+      else try { res.end(); } catch (_) {}
+    }
+    return;
+  }
+
+  /* ---------- API: live web search ---------- */
+  if (pathname === "/api/search" && req.method === "GET") {
+    try {
+      const q = url.searchParams.get("q") || "";
+      const sources = await searchWeb(q);
+      sendJson(res, 200, { sources });
+    } catch (e) {
+      sendJson(res, 502, { error: String(e.message || e), sources: [] });
+    }
+    return;
+  }
+
+  /* ---------- API: image generation proxy ---------- */
+  if (pathname === "/api/image" && req.method === "GET") {
+    try {
+      const prompt = url.searchParams.get("prompt") || "sea";
+      const seed = url.searchParams.get("seed") || String(Math.floor(Math.random() * 999999));
+      const target = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${encodeURIComponent(seed)}&model=flux`;
+      await pipeHttps(target, {}, null, res);
+    } catch (e) {
+      if (!res.headersSent) sendJson(res, 502, { error: String(e.message || e) });
+      else try { res.end(); } catch (_) {}
+    }
+    return;
+  }
+
+  /* ---------- health ---------- */
+  if (pathname === "/api/health") { sendJson(res, 200, { ok: true, app: "SEA AI" }); return; }
+
+  /* ---------- static files ---------- */
+  let filePath = path.normalize(path.join(ROOT, pathname === "/" ? "index.html" : pathname));
+  if (!filePath.startsWith(ROOT)) { res.writeHead(403); res.end("Forbidden"); return; }
+  if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+    filePath = path.join(filePath, "index.html");
+  }
+  fs.readFile(filePath, (err, data) => {
+    if (err) {
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      res.end("Not found");
+      return;
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, {
+      "Content-Type": MIME[ext] || "application/octet-stream",
+      "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=300",
+    });
+    res.end(data);
+  });
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`🌊 SEA AI server → http://0.0.0.0:${PORT}`);
+});

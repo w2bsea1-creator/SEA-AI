@@ -1,5 +1,5 @@
 /* SEA AI — Service Worker (offline shell + cache-first static assets) */
-const CACHE = "sea-ai-v1";
+const CACHE = "sea-ai-v2";
 const ASSETS = [
   "./",
   "./index.html",
@@ -26,8 +26,25 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  // Only handle same-origin GET requests; API calls pass through
+  // API + same-origin POST: always network (never cache AI responses)
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
+  // Network-first for HTML/JS (so updates arrive immediately), cache fallback
+  if (url.pathname.endsWith(".html") || url.pathname.endsWith(".js") || url.pathname === "/") {
+    e.respondWith(
+      fetch(e.request)
+        .then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(e.request))
+    );
+    return;
+  }
+  // cache-first for everything else (icons, css, images)
   e.respondWith(
     caches.match(e.request).then((cached) => {
       const fetched = fetch(e.request)
