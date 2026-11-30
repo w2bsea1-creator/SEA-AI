@@ -1,5 +1,5 @@
 /* Vercel serverless: image generation proxy — SEA AI */
-const { pipeHttps } = require("../../lib/ai");
+const { pipeHttps } = require("../lib/ai");
 
 module.exports = async (req, res) => {
   try {

@@ -1,5 +1,5 @@
 /* Vercel serverless: AI chat proxy (SSE streaming) — SEA AI */
-const { pipeHttps } = require("../../lib/ai");
+const { pipeHttps } = require("../lib/ai");
 
 module.exports = async (req, res) => {
   if (req.method !== "OPTIONS") {

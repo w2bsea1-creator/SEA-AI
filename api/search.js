@@ -1,5 +1,5 @@
 /* Vercel serverless: live web search — SEA AI */
-const { searchWeb } = require("../../lib/ai");
+const { searchWeb } = require("../lib/ai");
 
 module.exports = async (req, res) => {
   try {
