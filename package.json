@@ -1,0 +1,12 @@
+{
+  "name": "sea-ai",
+  "version": "1.0.0",
+  "description": "SEA AI — futuristic multi-color AI assistant. Powered by SEA.",
+  "scripts": {
+    "start": "npx serve .",
+    "dev": "npx serve ."
+  },
+  "keywords": ["ai", "chat", "sea-ai", "assistant"],
+  "author": "SEA",
+  "license": "MIT"
+}
