@@ -26,12 +26,53 @@
   const exportMenu = $("#exportMenu");
   const imgViewer = $("#imgViewer");
   const toastEl = $("#toast");
+  const webBtn = $("#webBtn");
+  const callBtn = $("#callBtn");
+  const personaSelect = $("#personaSelect");
+  const dashBtn = $("#dashBtn");
+  const promptsBtn = $("#promptsBtn");
+  const cmdkBtn = $("#cmdkBtn");
+  const codeBtn = $("#codeBtn");
+  const cmdk = $("#cmdk");
+  const cmdkInput = $("#cmdkInput");
+  const cmdkList = $("#cmdkList");
+  const dashModal = $("#dashModal");
+  const statGrid = $("#statGrid");
+  const weekChart = $("#weekChart");
+  const promptModal = $("#promptModal");
+  const promptInput = $("#promptInput");
+  const promptSaveBtn = $("#promptSaveBtn");
+  const promptList = $("#promptList");
+  const promptEmpty = $("#promptEmpty");
+  const codeModal = $("#codeModal");
+  const codeLang = $("#codeLang");
+  const codeEditor = $("#codeEditor");
+  const codeRunBtn = $("#codeRunBtn");
+  const codeOut = $("#codeOut");
+  const codeFrame = $("#codeFrame");
+  const callOverlay = $("#callOverlay");
+  const callTimer = $("#callTimer");
+  const callStatus = $("#callStatus");
+  const callTranscript = $("#callTranscript");
+  const callMuteBtn = $("#callMuteBtn");
+  const callEndBtn = $("#callEndBtn");
+  const callSpeakerBtn = $("#callSpeakerBtn");
+  const attachBtn = $("#attachBtn");
+  const fileInput = $("#fileInput");
+  const attachBar = $("#attachBar");
+  const attachName = $("#attachName");
+  const attachMeta = $("#attachMeta");
+  const attachRemove = $("#attachRemove");
 
   /* ---------- State ---------- */
   const LS_CHATS = "sea_ai_chats_v1";
   const LS_THEME = "sea_ai_theme_v1";
   const LS_MODEL = "sea_ai_model_v1";
   const LS_TTS = "sea_ai_tts_v1";
+  const LS_WEB = "sea_ai_web_v1";
+  const LS_PERSONA = "sea_ai_persona_v1";
+  const LS_PROMPTS = "sea_ai_prompts_v1";
+  const LS_STATS = "sea_ai_stats_v1";
   let chats = [];            // [{id,title,messages:[{role,content}]}]
   let activeId = null;
   let streaming = false;
@@ -40,6 +81,14 @@
   let ttsOn = false;
   let listening = false;
   let recognition = null;
+  let webOn = false;
+  let attachment = null;     // {name, kind, text}
+  let callActive = false;
+  let callMuted = false;
+  let callSeconds = 0;
+  let callTimerInt = null;
+  let callAwaiting = false;
+  let stats = { messages: 0, chats: 0, images: 0, words: 0, days: {} };
 
   const SYSTEM_PROMPT =
     "You are SEA AI, a helpful, friendly, highly capable AI assistant created by SEA. " +
@@ -48,6 +97,16 @@
     "Be warm, human-like and conversational. Use clear formatting (markdown) for long answers. " +
     "When asked who you are, say you are SEA AI, made by SEA. " +
     "Sign off naturally only when it fits; never mention other AI models.";
+
+  const PERSONAS = {
+    sea:      SYSTEM_PROMPT,
+    teacher:  SYSTEM_PROMPT + " You are in TEACHER mode: explain step by step with simple analogies, examples and check understanding. Patient and encouraging.",
+    coder:    SYSTEM_PROMPT + " You are in CODER mode: give production-quality code first, then a short explanation. Prefer best practices, add comments, mention edge cases.",
+    friend:   SYSTEM_PROMPT + " You are in FRIEND mode: casual, warm, funny sometimes. Short conversational replies like a close friend chatting.",
+    doctor:   SYSTEM_PROMPT + " You are in HEALTH GUIDE mode: give general wellness info clearly, always note you're not a substitute for a real doctor, suggest professional help for serious symptoms.",
+    writer:   SYSTEM_PROMPT + " You are in WRITER mode: rich vocabulary, vivid imagery, craft beautiful prose/poetry. Offer multiple creative angles.",
+    translator: SYSTEM_PROMPT + " You are in TRANSLATOR mode: translate accurately between English, Urdu, Roman Urdu and other languages. Preserve tone and nuance, add romanization when helpful.",
+  };
 
   /* ---------- Utils ---------- */
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -61,6 +120,9 @@
       }));
       localStorage.setItem(LS_MODEL, modelSelect.value);
       localStorage.setItem(LS_TTS, ttsOn ? "1" : "0");
+      localStorage.setItem(LS_WEB, webOn ? "1" : "0");
+      localStorage.setItem(LS_PERSONA, personaSelect.value);
+      localStorage.setItem(LS_STATS, JSON.stringify(stats));
     } catch (_) {}
   }
 
@@ -72,7 +134,22 @@
       const m = localStorage.getItem(LS_MODEL);
       if (m && modelSelect.querySelector(`option[value="${m}"]`)) modelSelect.value = m;
       ttsOn = localStorage.getItem(LS_TTS) === "1";
+      webOn = localStorage.getItem(LS_WEB) === "1";
+      const p = localStorage.getItem(LS_PERSONA);
+      if (p && PERSONAS[p]) personaSelect.value = p;
+      try { stats = JSON.parse(localStorage.getItem(LS_STATS)) || stats; } catch (_) {}
+      if (!stats.days) stats.days = {};
     } catch (_) { chats = []; }
+  }
+
+  /* ---------- Stats ---------- */
+  function bumpStat(kind, words = 0) {
+    const day = new Date().toISOString().slice(0, 10);
+    stats.days[day] = (stats.days[day] || 0) + 1;
+    stats.messages = (stats.messages || 0) + 1;
+    stats.words = (stats.words || 0) + words;
+    if (kind === "image") stats.images = (stats.images || 0) + 1;
+    save();
   }
 
   /* ---------- Toast ---------- */
@@ -100,6 +177,7 @@
     const c = { id: uid(), title: "New Chat", messages: [] };
     chats.unshift(c);
     activeId = c.id;
+    stats.chats = (stats.chats || 0) + 1;
     renderHistory();
     renderMessages();
     save();
@@ -223,7 +301,17 @@
       const im = bubble.querySelector("img");
       if (im) im.addEventListener("click", () => openViewer(im.src));
     } else {
-      bubble.innerHTML = mdRender(m.content);
+      const shown = m.display || m.content;
+      let html = mdRender(shown);
+      if (m.file) {
+        html = `<div class="src-row"><span class="src-chip" style="border-color:rgba(168,85,247,.45);background:rgba(168,85,247,.14);color:#d8b4fe">📄 ${escapeHtml(m.file)}</span></div>` + html;
+      }
+      if (m.sources && m.sources.length) {
+        html += '<div class="src-row">' + m.sources.slice(0, 4).map((s) =>
+          `<a class="src-chip" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer">🌐 ${escapeHtml(s.title)}</a>`
+        ).join("") + "</div>";
+      }
+      bubble.innerHTML = html;
     }
 
     wrap.querySelector(".copy").addEventListener("click", async (e) => {
@@ -290,6 +378,7 @@
     const node = msgNode(msg);
     messagesEl.appendChild(node);
     scrollBottom();
+    bumpStat("image", 0);
     save();
 
     const url = buildImageUrl(prompt);
@@ -346,8 +435,8 @@
   }
 
   /* ---------- TTS: AI replies spoken aloud ---------- */
-  function speakIfOn(text) {
-    if (!ttsOn || !("speechSynthesis" in window) || !text) return;
+  function speakIfOn(text, onend) {
+    if (!ttsOn || !("speechSynthesis" in window) || !text) { if (onend) setTimeout(onend, 60); return; }
     try {
       window.speechSynthesis.cancel();
       // strip markdown/code for natural speech
@@ -369,8 +458,15 @@
         voices.find((v) => /^en/i.test(v.lang) && /google/i.test(v.name)) ||
         voices.find((v) => /^en/i.test(v.lang));
       if (pref) u.voice = pref;
+      if (onend) {
+        let done = false;
+        const fire = () => { if (!done) { done = true; onend(); } };
+        u.onend = fire;
+        u.onerror = fire;
+        setTimeout(fire, Math.min(15000, Math.max(5000, clean.length * 65)));
+      }
       window.speechSynthesis.speak(u);
-    } catch (_) {}
+    } catch (_) { if (onend) onend(); }
   }
 
   function setTts(on) {
@@ -405,8 +501,8 @@
     recognition.onstart = () => {
       listening = true;
       micBtn.classList.add("listening");
-      baseText = input.value ? input.value.replace(/\s*$/, "") + " " : "";
-      toast("🎙️ Listening… speak now", "ok");
+      baseText = callActive ? "" : (input.value ? input.value.replace(/\s*$/, "") + " " : "");
+      if (!callActive) toast("🎙️ Listening… speak now", "ok");
     };
     recognition.onresult = (e) => {
       let interim = "", final = "";
@@ -415,16 +511,47 @@
         if (r.isFinal) final += r[0].transcript;
         else interim += r[0].transcript;
       }
+      if (callActive) {
+        const heard = (final || interim).trim();
+        if (heard) callTranscript.textContent = "🎙️ " + heard;
+        if (final.trim() && !callAwaiting && !streaming) {
+          // user finished speaking → send to AI
+          callAwaiting = true;
+          callSetStatus("Thinking…");
+          callOverlay.classList.remove("listening");
+          callTranscript.textContent = "🧑 " + final.trim();
+          try { recognition.stop(); } catch (_) {}
+          sendMessage(final.trim());
+        }
+        return;
+      }
       input.value = (baseText + (final || interim)).trimStart();
       autoGrow();
     };
     recognition.onerror = (e) => {
       stopListeningUI();
+      if (callActive) {
+        if (e.error === "not-allowed") { toast("Mic permission denied", "err"); endCall(); }
+        else if (e.error === "no-speech" && callActive && !callMuted && !callAwaiting) {
+          // keep listening in call mode
+          setTimeout(() => callListen(), 400);
+        }
+        return;
+      }
       if (e.error === "not-allowed") toast("Mic permission denied", "err");
       else if (e.error !== "aborted" && e.error !== "no-speech") toast("Mic error: " + e.error, "err");
     };
     recognition.onend = () => {
       stopListeningUI();
+      if (callActive) {
+        // restart listening unless AI is thinking/speaking or muted
+        if (!callMuted && !callAwaiting && !streaming) {
+          callSetStatus("Listening…");
+          callOverlay.classList.add("listening");
+          setTimeout(() => callListen(), 350);
+        }
+        return;
+      }
       // if we got text, focus input so user can edit/send
       if (input.value.trim()) input.focus();
     };
@@ -456,12 +583,565 @@
     setTimeout(() => input.focus(), 400);
   }
 
+  /* ================= LIVE WEB TOGGLE ================= */
+  function setWeb(on) {
+    webOn = on;
+    webBtn.classList.toggle("active-tts", on);
+    webBtn.setAttribute("aria-pressed", String(on));
+    webBtn.title = "Live web search: " + (on ? "ON" : "OFF");
+    save();
+    toast(on ? "🌐 Live web search ON — fresh answers with sources" : "🌐 Live web search OFF", on ? "ok" : "");
+  }
+
+  /* ================= FILE ATTACHMENT ================= */
+  function clearAttachment() {
+    attachment = null;
+    attachBar.classList.add("hidden");
+    fileInput.value = "";
+  }
+
+  async function readFile(file) {
+    const name = file.name;
+    const ext = (name.split(".").pop() || "").toLowerCase();
+    const kind = ["pdf", "docx", "doc"].includes(ext) ? ext : "text";
+
+    if (kind === "text") {
+      if (file.size > 300 * 1024) { toast("File too large (max 300KB for text)", "err"); return; }
+      const text = await file.text();
+      setAttachment(name, kind, text);
+      return;
+    }
+
+    if (kind === "docx" || kind === "doc") {
+      // DOCX is a zip — extract plain text from word/document.xml using browser APIs
+      if (file.size > 2 * 1024 * 1024) { toast("DOCX too large (max 2MB)", "err"); return; }
+      try {
+        const buf = await file.arrayBuffer();
+        const text = await extractDocxText(buf);
+        if (!text.trim()) throw new Error("empty");
+        setAttachment(name, kind, text);
+      } catch (_) {
+        toast("Couldn't read DOCX — try .txt or copy-paste", "err");
+      }
+      return;
+    }
+
+    if (kind === "pdf") {
+      if (file.size > 5 * 1024 * 1024) { toast("PDF too large (max 5MB)", "err"); return; }
+      try {
+        const buf = await file.arrayBuffer();
+        const text = await extractPdfText(buf);
+        if (!text.trim()) throw new Error("empty");
+        setAttachment(name, kind, text);
+      } catch (_) {
+        toast("Couldn't read PDF — try .txt instead", "err");
+      }
+    }
+  }
+
+  function setAttachment(name, kind, text) {
+    attachment = { name, kind, text };
+    attachName.textContent = name;
+    attachMeta.textContent = `· ${Math.max(1, Math.round(text.length / 1000))}k chars`;
+    attachBar.classList.remove("hidden");
+    toast(`📄 Attached: ${name}`, "ok");
+  }
+
+  async function extractDocxText(buf) {
+    // Minimal DOCX reader: unzip in-memory via DecompressionStream (deflate-raw)
+    const u8 = new Uint8Array(buf);
+    const dv = new DataView(buf);
+    // find central directory
+    let eo = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eo = i; break; }
+    }
+    if (eo < 0) throw new Error("not zip");
+    const cdOff = dv.getUint32(eo + 16, true);
+    const cdCnt = dv.getUint16(eo + 10, true);
+    let p = cdOff;
+    for (let i = 0; i < cdCnt; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true);
+      const csize = dv.getUint32(p + 20, true);
+      const nameLen = dv.getUint16(p + 28, true);
+      const extraLen = dv.getUint16(p + 30, true);
+      const cmtLen = dv.getUint16(p + 32, true);
+      const lho = dv.getUint32(p + 42, true);
+      const fname = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nameLen));
+      if (fname === "word/document.xml") {
+        const lnLen = dv.getUint16(lho + 26, true);
+        const leLen = dv.getUint16(lho + 28, true);
+        const data = u8.subarray(lho + 30 + lnLen + leLen, lho + 30 + lnLen + leLen + csize);
+        let xml;
+        if (method === 0) xml = new TextDecoder().decode(data);
+        else if (method === 8) {
+          const ds = new DecompressionStream("deflate-raw");
+          const stream = new Blob([data]).stream().pipeThrough(ds);
+          xml = await new Response(stream).text();
+        } else throw new Error("method");
+        const text = xml
+          .replace(/<w:tab[^>]*\/>/g, "\t")
+          .replace(/<\/w:p>/g, "\n")
+          .replace(/<[^>]+>/g, "")
+          .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+          .replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+        return text;
+      }
+      p += 46 + nameLen + extraLen + cmtLen;
+    }
+    throw new Error("document.xml not found");
+  }
+
+  async function extractPdfText(buf) {
+    // Minimal PDF text extractor: pull text from uncompressed/Flate streams
+    const u8 = new Uint8Array(buf);
+    const latin = new TextDecoder("latin1").decode(u8);
+    let out = "";
+    // grab stream objects
+    const re = /stream\r?\n/g;
+    let m;
+    while ((m = re.exec(latin))) {
+      const start = m.index + m[0].length;
+      const end = latin.indexOf("endstream", start);
+      if (end < 0) break;
+      const raw = u8.subarray(start, end);
+      let chunk = null;
+      try {
+        const ds = new DecompressionStream("deflate");
+        const stream = new Blob([raw]).stream().pipeThrough(ds);
+        chunk = await new Response(stream).text();
+      } catch (_) {
+        try { chunk = new TextDecoder("latin1").decode(raw); } catch (_) {}
+      }
+      if (chunk && /BT[\s\S]*ET/.test(chunk)) {
+        // extract text show operators: (text) Tj  and  [(t)-(x)] TJ
+        const tr = /\((?:\\.|[^\\()])*\)|T\*|TD|Td/g;
+        let t;
+        let line = "";
+        while ((t = tr.exec(chunk))) {
+          const s = t[0];
+          if (s.startsWith("(")) {
+            line += s.slice(1, -1)
+              .replace(/\\n/g, "\n").replace(/\\r/g, "")
+              .replace(/\\t/g, "\t").replace(/\\([()\\])/g, "$1");
+          } else if (s === "T*" || s === "Td" || s === "TD") {
+            out += line + "\n"; line = "";
+          }
+        }
+        if (line) out += line + "\n";
+      }
+      re.lastIndex = end + 9;
+    }
+    if (!out.trim()) {
+      // fallback: raw literal strings across whole file
+      const lit = latin.match(/\(((?:\\.|[^\\()])*)\)/g);
+      if (lit) out = lit.map((s) => s.slice(1, -1).replace(/\\([()\\])/g, "$1")).join(" ");
+    }
+    return out;
+  }
+
+  /* ================= VOICE CALL MODE ================= */
+  function callSetStatus(s) { if (callStatus) callStatus.textContent = s; }
+
+  function callStartTimer() {
+    callSeconds = 0;
+    clearInterval(callTimerInt);
+    callTimerInt = setInterval(() => {
+      callSeconds++;
+      const mm = String(Math.floor(callSeconds / 60)).padStart(2, "0");
+      const ss = String(callSeconds % 60).padStart(2, "0");
+      callTimer.textContent = `${mm}:${ss}`;
+    }, 1000);
+  }
+
+  function startCall() {
+    if (!recognition) { toast("Voice input not supported — call mode unavailable", "err"); return; }
+    callActive = true;
+    callMuted = false;
+    callOverlay.classList.remove("hidden");
+    callOverlay.setAttribute("aria-hidden", "false");
+    callOverlay.classList.add("listening");
+    callTranscript.textContent = "";
+    callTimer.textContent = "00:00";
+    callStartTimer();
+    callMuteBtn.classList.remove("muted");
+    setTts(true);
+    callSetStatus("Listening…");
+    // small delay so overlay paints first
+    setTimeout(() => callListen(), 600);
+    toast("📞 Call started — speak naturally", "ok");
+  }
+
+  function endCall() {
+    callActive = false;
+    clearInterval(callTimerInt);
+    try { recognition && recognition.stop(); } catch (_) {}
+    stopListeningUI();
+    callOverlay.classList.add("hidden");
+    callOverlay.setAttribute("aria-hidden", "true");
+    callOverlay.classList.remove("listening");
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    toast(`📞 Call ended · ${callTimer.textContent}`, "");
+  }
+
+  function callListen() {
+    if (!callActive || callMuted || streaming || callAwaiting) return;
+    try {
+      recognition.start();
+    } catch (_) {}
+  }
+
+  function callRestartListen() {
+    if (!callActive) return;
+    callAwaiting = false;
+    callSetStatus("Listening…");
+    callOverlay.classList.add("listening");
+    setTimeout(() => callListen(), 350);
+  }
+
+  function callToggleMute() {
+    if (!callActive) return;
+    callMuted = !callMuted;
+    callMuteBtn.classList.toggle("muted", callMuted);
+    if (callMuted) {
+      try { recognition && recognition.stop(); } catch (_) {}
+      stopListeningUI();
+      callSetStatus("Muted");
+      callOverlay.classList.remove("listening");
+    } else {
+      callSetStatus("Listening…");
+      callOverlay.classList.add("listening");
+      callListen();
+    }
+  }
+
+  /* ================= PROMPT LIBRARY ================= */
+  function getPrompts() {
+    try { return JSON.parse(localStorage.getItem(LS_PROMPTS)) || []; } catch (_) { return []; }
+  }
+  function setPrompts(list) {
+    try { localStorage.setItem(LS_PROMPTS, JSON.stringify(list)); } catch (_) {}
+  }
+  function renderPrompts() {
+    const list = getPrompts();
+    promptList.innerHTML = "";
+    promptEmpty.classList.toggle("hidden", list.length > 0);
+    list.forEach((p, i) => {
+      const el = document.createElement("div");
+      el.className = "prompt-item";
+      el.innerHTML = `<span class="p-txt" title="${escapeHtml(p)}">${escapeHtml(p)}</span>
+        <button class="p-use">Use</button><button class="p-del" aria-label="Delete">✕</button>`;
+      el.querySelector(".p-use").addEventListener("click", () => {
+        input.value = p;
+        autoGrow();
+        closeModal(promptModal);
+        input.focus();
+        toast("📋 Prompt inserted", "ok");
+      });
+      el.querySelector(".p-del").addEventListener("click", () => {
+        const l = getPrompts(); l.splice(i, 1); setPrompts(l); renderPrompts();
+      });
+      promptList.appendChild(el);
+    });
+  }
+
+  /* ================= DASHBOARD ================= */
+  function renderDashboard() {
+    const days = stats.days || {};
+    const totalDays = Object.keys(days).length;
+    const today = new Date().toISOString().slice(0, 10);
+    const todayN = days[today] || 0;
+    const cards = [
+      { v: stats.messages || 0, l: "Messages" },
+      { v: stats.chats || chats.length || 0, l: "Chats" },
+      { v: stats.images || 0, l: "Images" },
+      { v: Math.round((stats.words || 0) / 1000) + "k", l: "Words" },
+      { v: todayN, l: "Today" },
+      { v: totalDays, l: "Active days" },
+    ];
+    statGrid.innerHTML = cards.map((c) =>
+      `<div class="stat-box"><div class="s-val">${c.v}</div><div class="s-lab">${c.l}</div></div>`
+    ).join("");
+
+    // last 7 days chart
+    const labels = [];
+    const vals = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      labels.push(d.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2));
+      vals.push(days[key] || 0);
+    }
+    const max = Math.max(1, ...vals);
+    weekChart.innerHTML = vals.map((v, i) =>
+      `<div class="bar" style="height:${Math.max(6, Math.round((v / max) * 88))}px" title="${v} messages">
+        ${v ? `<span>${v}</span>` : ""}<i>${labels[i]}</i>
+      </div>`
+    ).join("");
+  }
+
+  /* ================= CODE CANVAS ================= */
+  const CODE_SAMPLES = {
+    js: `// Write JS and hit Run — console.log appears below
+const colors = ["cyan", "violet", "pink"];
+colors.forEach((c, i) => console.log(\`Wave \${i + 1}: \${c}\`));
+console.log("🌊 POWERED BY SEA");`,
+    python: `# Python in the browser (via Pyodide when available)
+names = ["sea", "wave", "ai"]
+for i, n in enumerate(names):
+    print(f"{i+1}. {n.title()}")
+print("🌊 POWERED BY SEA")`,
+    html: `<!DOCTYPE html>
+<html>
+<head><style>
+  body { font-family: sans-serif; display:grid; place-items:center; height:100vh;
+         background: linear-gradient(135deg, #05060f, #101833); margin:0; }
+  h1 { background: linear-gradient(90deg,#22d3ee,#a855f7,#ec4899);
+       -webkit-background-clip:text; color:transparent; font-size:2.2rem; }
+</style></head>
+<body><div style="text-align:center"><h1>SEA AI</h1>
+<p style="color:#93a0c2">POWERED BY SEA</p></div></body>
+</html>`,
+  };
+
+  async function runCode() {
+    const lang = codeLang.value;
+    const src = codeEditor.value;
+    codeFrame.classList.add("hidden");
+    codeOut.classList.remove("hidden");
+
+    if (lang === "js") {
+      const logs = [];
+      const fakeConsole = {
+        log: (...a) => logs.push(a.map(fmtArg).join(" ")),
+        error: (...a) => logs.push("❌ " + a.map(fmtArg).join(" ")),
+        warn: (...a) => logs.push("⚠️ " + a.map(fmtArg).join(" ")),
+        info: (...a) => logs.push(a.map(fmtArg).join(" ")),
+      };
+      try {
+        const fn = new Function("console", `"use strict";\n${src}`);
+        const ret = fn(fakeConsole);
+        if (ret && typeof ret.then === "function") {
+          logs.push("…(async)");
+          ret.then((v) => { if (v !== undefined) logs.push("→ " + fmtArg(v)); flush(); }).catch((e) => { logs.push("❌ " + e.message); flush(); });
+        } else if (ret !== undefined) logs.push("→ " + fmtArg(ret));
+      } catch (e) {
+        logs.push("❌ " + e.message);
+      }
+      flush();
+      function flush() { codeOut.innerHTML = escapeHtml(logs.join("\n") || "(no output)"); }
+      return;
+    }
+
+    if (lang === "html") {
+      codeOut.classList.add("hidden");
+      codeFrame.classList.remove("hidden");
+      codeFrame.srcdoc = src;
+      return;
+    }
+
+    if (lang === "python") {
+      codeOut.textContent = "🐍 Loading Python runtime (first run downloads ~10MB)…";
+      try {
+        if (!window.loadPyodide) {
+          await loadScript("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js");
+        }
+        if (!window.__py) window.__py = await window.loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/" });
+        const out = [];
+        window.__py.setStdout({ batched: (s) => out.push(s) });
+        window.__py.setStderr({ batched: (s) => out.push(s) });
+        await window.__py.runPythonAsync(src);
+        codeOut.textContent = out.join("\n") || "(no output)";
+      } catch (e) {
+        codeOut.innerHTML = '<span class="err">❌ ' + escapeHtml(e.message || String(e)) + "</span>";
+      }
+    }
+  }
+
+  function fmtArg(a) {
+    if (typeof a === "string") return a;
+    try { return JSON.stringify(a, null, 0); } catch (_) { return String(a); }
+  }
+
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = res; s.onerror = () => rej(new Error("load failed: " + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  /* ================= COMMAND PALETTE (Ctrl+K) ================= */
+  let cmdkItems = [];
+  let cmdkSel = 0;
+
+  function buildCmdkItems(filter = "") {
+    const f = filter.toLowerCase().trim();
+    const actions = [
+      { ico: "➕", label: "New chat", hint: "Ctrl+Shift+N", run: () => newChat() },
+      { ico: "🌐", label: webOn ? "Turn OFF live web search" : "Turn ON live web search", hint: "Ctrl+Shift+W", run: () => setWeb(!webOn) },
+      { ico: "🔊", label: ttsOn ? "Turn OFF AI voice" : "Turn ON AI voice", hint: "Ctrl+Shift+V", run: () => setTts(!ttsOn) },
+      { ico: "📞", label: "Start voice call", hint: "", run: () => startCall() },
+      { ico: "📊", label: "Open usage dashboard", hint: "", run: () => { renderDashboard(); openModal(dashModal); } },
+      { ico: "📚", label: "Open prompt library", hint: "", run: () => { renderPrompts(); openModal(promptModal); } },
+      { ico: "💻", label: "Open code canvas", hint: "", run: () => openModal(codeModal) },
+      { ico: "🖼️", label: "Generate image (/imagine …)", hint: "", run: () => { input.value = "/imagine "; input.focus(); autoGrow(); } },
+      { ico: "🗑️", label: "Clear current chat", hint: "", run: () => clearBtn.click() },
+      { ico: "⬇️", label: "Export chat as Markdown", hint: "", run: () => exportChat("md") },
+      { ico: "⬇️", label: "Export chat as Text", hint: "", run: () => exportChat("txt") },
+      { ico: "⬇️", label: "Export chat as JSON", hint: "", run: () => exportChat("json") },
+      { ico: "🎨", label: "Replay welcome voice", hint: "", run: () => speakWelcome() },
+      ...Object.keys(PERSONAS).map((k) => ({
+        ico: personaSelect.querySelector(`option[value="${k}"]`)?.textContent.split(" ")[0] || "🌊",
+        label: "Persona: " + personaSelect.querySelector(`option[value="${k}"]`)?.textContent.replace(/^\S+\s/, ""),
+        hint: "persona",
+        run: () => { personaSelect.value = k; save(); toast("Persona → " + personaSelect.options[personaSelect.selectedIndex].text, "ok"); },
+      })),
+      ...modelSelect.querySelectorAll("option").length ? Array.from(modelSelect.querySelectorAll("option")).map((o) => ({
+        ico: "🧠", label: "Model: " + o.text, hint: "model",
+        run: () => { modelSelect.value = o.value; save(); toast("Model → " + o.text, "ok"); },
+      })) : [],
+      ...chats.map((c) => ({ ico: "💬", label: c.title, hint: "chat", run: () => { activeId = c.id; renderHistory(); renderMessages(); } })),
+    ];
+    cmdkItems = f ? actions.filter((a) => a.label.toLowerCase().includes(f)) : actions;
+    cmdkSel = 0;
+    renderCmdk();
+  }
+
+  function renderCmdk() {
+    if (!cmdkItems.length) { cmdkList.innerHTML = '<div class="cmdk-empty">No matches</div>'; return; }
+    cmdkList.innerHTML = cmdkItems.map((a, i) =>
+      `<div class="cmdk-item ${i === cmdkSel ? "sel" : ""}" data-i="${i}">
+        <span class="k-ico">${a.ico}</span><span class="k-label">${escapeHtml(a.label)}</span>
+        ${a.hint ? `<span class="k-hint">${escapeHtml(a.hint)}</span>` : ""}
+      </div>`
+    ).join("");
+    cmdkList.querySelectorAll(".cmdk-item").forEach((el) => {
+      el.addEventListener("click", () => runCmdk(+el.dataset.i));
+      el.addEventListener("mouseenter", () => { cmdkSel = +el.dataset.i; renderCmdk(); });
+    });
+    const sel = cmdkList.querySelector(".sel");
+    if (sel) sel.scrollIntoView({ block: "nearest" });
+  }
+
+  function runCmdk(i) {
+    const a = cmdkItems[i];
+    closeModal(cmdk);
+    if (a) a.run();
+  }
+
+  function openCmdk() {
+    openModal(cmdk);
+    cmdkInput.value = "";
+    buildCmdkItems("");
+    setTimeout(() => cmdkInput.focus(), 80);
+  }
+
+  /* ================= MODAL HELPERS ================= */
+  function openModal(el) { el.classList.add("show"); el.setAttribute("aria-hidden", "false"); }
+  function closeModal(el) { el.classList.remove("show"); el.setAttribute("aria-hidden", "true"); }
+
+  document.querySelectorAll("[data-close]").forEach((b) =>
+    b.addEventListener("click", () => closeModal($("#" + b.dataset.close))));
+
+  // click backdrop closes
+  document.querySelectorAll(".modal").forEach((m) =>
+    m.addEventListener("click", (e) => { if (e.target === m) closeModal(m); }));
+
+  /* ================= KEYBOARD SHORTCUTS ================= */
+  document.addEventListener("keydown", (e) => {
+    const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+    // Ctrl/Cmd + K → command palette
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      cmdk.classList.contains("show") ? closeModal(cmdk) : openCmdk();
+      return;
+    }
+    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "n") { e.preventDefault(); newChat(); return; }
+    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "w") { e.preventDefault(); setWeb(!webOn); return; }
+    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "v") { e.preventDefault(); setTts(!ttsOn); return; }
+
+    if (cmdk.classList.contains("show")) {
+      if (e.key === "ArrowDown") { e.preventDefault(); cmdkSel = Math.min(cmdkSel + 1, cmdkItems.length - 1); renderCmdk(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); cmdkSel = Math.max(cmdkSel - 1, 0); renderCmdk(); }
+      else if (e.key === "Enter") { e.preventDefault(); runCmdk(cmdkSel); }
+      return;
+    }
+
+    // Esc closes everything
+    if (e.key === "Escape") {
+      if (callActive) { endCall(); return; }
+      document.querySelectorAll(".modal.show").forEach(closeModal);
+      imgViewer?.classList.remove("show");
+      exportMenu.classList.remove("show");
+      closeSidebar();
+      return;
+    }
+
+    // ? opens command palette when not typing
+    if (e.key === "?" && !inField && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openCmdk(); }
+  });
+
+  cmdkInput.addEventListener("input", () => buildCmdkItems(cmdkInput.value));
+
+  /* ---------- LIVE WEB SEARCH (free, CORS-friendly) ---------- */
+  async function webSearch(query) {
+    const sources = [];
+    const q = query.trim();
+
+    // 1) DuckDuckGo Instant Answer (CORS: *)
+    try {
+      const r = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=1`);
+      const j = await r.json();
+      if (j.AbstractText) {
+        sources.push({ title: j.Heading || q, url: j.AbstractURL || "https://duckduckgo.com/?q=" + encodeURIComponent(q), snippet: j.AbstractText });
+      }
+      (j.RelatedTopics || []).slice(0, 4).forEach((t) => {
+        if (t.Text && t.FirstURL) sources.push({ title: t.Text.split(" - ")[0].slice(0, 70), url: t.FirstURL, snippet: t.Text });
+      });
+      if (j.Answer) sources.push({ title: "Direct answer", url: "https://duckduckgo.com/?q=" + encodeURIComponent(q), snippet: String(j.Answer) });
+    } catch (_) {}
+
+    // 2) Wikipedia summary (CORS: *)
+    try {
+      const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q.replace(/[^a-zA-Z0-9 ]/g, "").split(" ").slice(0, 4).join(" "))}`);
+      if (r.ok) {
+        const j = await r.json();
+        if (j.extract) sources.push({ title: j.title || "Wikipedia", url: j.content_urls?.desktop?.page || "https://wikipedia.org", snippet: j.extract });
+      }
+    } catch (_) {}
+
+    // 3) News RSS via rss2json (CORS ok) — only for news-ish queries
+    if (/(news|latest|today|update|202[4-9]|price|rate|weather|election|war|match|score)/i.test(q)) {
+      try {
+        const feed = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+        const r = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed)}&count=5`);
+        const j = await r.json();
+        if (j.status === "ok") {
+          (j.items || []).forEach((it) => sources.push({ title: (it.title || "").slice(0, 90), url: it.link, snippet: (it.description || "").replace(/<[^>]+>/g, "").slice(0, 240) }));
+        }
+      } catch (_) {}
+    }
+
+    return sources.slice(0, 7);
+  }
+
+  function buildWebContext(sources) {
+    if (!sources.length) return "";
+    return "\n\n--- LIVE WEB RESULTS (today) ---\n" + sources.map((s, i) =>
+      `[${i + 1}] ${s.title}\n${s.snippet}\nURL: ${s.url}`
+    ).join("\n\n") + "\n---\nUse these results when relevant. Cite sources inline as [title](url). If results are off-topic, ignore them and answer normally.";
+  }
+
   /* ---------- AI request (Pollinations — free, no key) ---------- */
-  async function askAI(history) {
+  async function askAI(history, webSources) {
     abortCtrl = new AbortController();
+    let sys = PERSONAS[personaSelect.value] || SYSTEM_PROMPT;
+    if (webSources && webSources.length) sys += buildWebContext(webSources);
     const body = {
       model: modelSelect.value || "openai-fast",
-      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...history],
+      messages: [{ role: "system", content: sys }, ...history],
       stream: true,
       referrer: "sea-ai-app",
     };
@@ -540,7 +1220,12 @@
         c.title = text.length > 34 ? text.slice(0, 34) + "…" : text;
         renderHistory();
       }
-      c.messages.push({ role: "user", content: text });
+      let userContent = text;
+      if (attachment && attachment.text) {
+        userContent = text + `\n\n--- ATTACHED FILE: ${attachment.name} ---\n` + attachment.text.slice(0, 12000);
+      }
+      c.messages.push({ role: "user", content: userContent, display: text, file: attachment ? attachment.name : null });
+      bumpStat("msg", text.split(/\s+/).length);
     } else if (!c.messages.length || c.messages[c.messages.length - 1].role !== "user") {
       return;
     }
@@ -558,9 +1243,11 @@
       }
       save();
       handleImagine(imagineMatch[1].trim());
+      clearAttachment();
       input.focus();
       return;
     }
+    clearAttachment();
     const pending = { role: "assistant", content: "", pending: true };
     c.messages.push(pending);
     input.value = "";
@@ -594,10 +1281,23 @@
     try {
       const history = c.messages
         .filter((m) => !m.pending)
-        .map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.content }));
-      const answer = await askAI(history);
+        .map((m) => ({
+          role: m.role === "user" ? "user" : "assistant",
+          content: m.content,
+        }));
+      // strip display/file meta fields that aren't needed by API — content already has file inlined
+
+      // LIVE WEB SEARCH
+      let webSources = [];
+      if (webOn) {
+        bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> 🌐 Searching the web…';
+        try { webSources = await webSearch(text); } catch (_) {}
+      }
+
+      const answer = await askAI(history, webSources);
       pending.pending = false;
       pending.content = answer || "I couldn't generate a response. Please try again.";
+      if (webSources.length) pending.sources = webSources;
     } catch (e) {
       if (e.name === "AbortError") {
         pending.pending = false;
@@ -612,11 +1312,11 @@
       abortCtrl = null;
       sendBtn.classList.remove("streaming");
       yieldCb = () => {};
-      // re-render final state of last message
+      // re-render final state of last message (with sources if any)
       const last = messagesEl.lastElementChild;
       if (last) {
-        const b = last.querySelector(".bubble");
-        if (b) b.innerHTML = mdRender(pending.content);
+        const fresh = msgNode(pending);
+        last.replaceWith(fresh);
       }
       save();
       renderHistory();
@@ -624,7 +1324,10 @@
       input.focus();
       // speak the reply if voice mode is on
       if (ttsOn && pending.content && !pending.content.startsWith("⚠️")) {
-        speakIfOn(pending.content);
+        if (callActive) { callSetStatus("Speaking…"); callOverlay.classList.remove("listening"); callTranscript.textContent = "🤖 " + pending.content.slice(0, 160); }
+        speakIfOn(pending.content, () => { if (callActive) callRestartListen(); });
+      } else if (callActive) {
+        callRestartListen();
       }
     }
   }
@@ -705,12 +1408,54 @@
 
   // image viewer close
   imgViewer?.addEventListener("click", () => imgViewer.classList.remove("show"));
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      imgViewer?.classList.remove("show");
-      exportMenu.classList.remove("show");
-      closeSidebar();
-    }
+
+  // --- Mega pack handlers ---
+  webBtn.addEventListener("click", () => setWeb(!webOn));
+  callBtn.addEventListener("click", () => (callActive ? endCall() : startCall()));
+  callEndBtn.addEventListener("click", endCall);
+  callMuteBtn.addEventListener("click", callToggleMute);
+  callSpeakerBtn.addEventListener("click", () => {
+    setTts(!ttsOn);
+    callSpeakerBtn.classList.toggle("muted", !ttsOn);
+    if (ttsOn && callActive) { callSetStatus("Listening…"); callRestartListen(); }
+  });
+
+  personaSelect.addEventListener("change", () => {
+    save();
+    toast("Persona → " + personaSelect.options[personaSelect.selectedIndex].text, "ok");
+  });
+
+  dashBtn.addEventListener("click", () => { renderDashboard(); openModal(dashModal); closeSidebar(); });
+  promptsBtn.addEventListener("click", () => { renderPrompts(); openModal(promptModal); closeSidebar(); });
+  cmdkBtn.addEventListener("click", () => { closeSidebar(); openCmdk(); });
+  codeBtn.addEventListener("click", () => { openModal(codeModal); closeSidebar(); });
+
+  promptSaveBtn.addEventListener("click", () => {
+    const t = promptInput.value.trim();
+    if (!t) { toast("Write a prompt first", "err"); return; }
+    const list = getPrompts();
+    if (!list.includes(t)) list.unshift(t);
+    setPrompts(list.slice(0, 60));
+    promptInput.value = "";
+    renderPrompts();
+    toast("📚 Prompt saved", "ok");
+  });
+  promptInput.addEventListener("keydown", (e) => { if (e.key === "Enter") promptSaveBtn.click(); });
+
+  codeLang.addEventListener("change", () => {
+    codeEditor.value = CODE_SAMPLES[codeLang.value] || "";
+    codeOut.textContent = "—";
+    codeFrame.classList.add("hidden");
+    codeOut.classList.remove("hidden");
+  });
+  codeRunBtn.addEventListener("click", runCode);
+
+  // file attach
+  attachBtn.addEventListener("click", () => fileInput.click());
+  attachRemove.addEventListener("click", clearAttachment);
+  fileInput.addEventListener("change", () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (f) readFile(f).catch(() => toast("Could not read file", "err"));
   });
 
   /* ---------- Chat export ---------- */
@@ -783,6 +1528,12 @@
   ttsBtn.title = "AI voice: " + (ttsOn ? "ON" : "OFF");
   ttsBtn.querySelector(".ic-vol-on").style.display = ttsOn ? "block" : "none";
   ttsBtn.querySelector(".ic-vol-off").style.display = ttsOn ? "none" : "block";
+  // restore web search button UI
+  webBtn.classList.toggle("active-tts", webOn);
+  webBtn.setAttribute("aria-pressed", String(webOn));
+  webBtn.title = "Live web search: " + (webOn ? "ON" : "OFF");
   // voice input
   initRecognition();
+  // if stats was empty but chats exist, backfill chat count
+  if (!stats.chats) stats.chats = chats.length;
 })();

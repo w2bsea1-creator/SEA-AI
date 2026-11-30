@@ -26,6 +26,17 @@
 - ⬇️ **Chat export** — Markdown / Text / JSON download
 - 🔍 **Image viewer** — click any generated image to view full screen
 
+### 🚀 Mega Pack (v2)
+- 🌐 **Live Web Search** — toggle in top bar; DDG + Wikipedia + Google News RSS → fresh answers with clickable **source chips** (no API key)
+- ⌨️ **Command Palette** — `Ctrl+K` (or `?`) — run any action, switch persona/model, jump to chats
+- 🧑‍🏫 **7 AI Personas** — SEA AI · Teacher · Coder · Friend · Health Guide · Writer · Translator
+- 📚 **Prompt Library** — save best prompts, one-click reuse (sidebar → Prompts)
+- 📊 **Usage Dashboard** — messages, images, words, today's count, 7-day activity chart
+- 📄 **File Attach** — PDF / DOCX / TXT upload → AI reads it and answers questions about it
+- 💻 **Code Canvas** — run JavaScript, Python (Pyodide) & HTML/CSS live previews
+- 📞 **Voice Call Mode** — hands-free phone-call style conversation (listen → think → speak → listen)
+- ⌨️ **Keyboard shortcuts** — `Ctrl+K` palette · `Ctrl+Shift+N` new chat · `Ctrl+Shift+W` web · `Ctrl+Shift+V` voice · `Esc` close
+
 ## 🚀 Deploy
 
 ### Vercel (recommended)

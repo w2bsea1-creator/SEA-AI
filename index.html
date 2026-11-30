@@ -64,11 +64,26 @@
         <button id="newChatBtn" class="new-chat" title="New chat">
           <span class="plus">＋</span> New Chat
         </button>
+        <select id="personaSelect" class="persona-select" title="AI Persona" aria-label="AI persona">
+          <option value="sea">🌊 SEA AI (default)</option>
+          <option value="teacher">👩‍🏫 Teacher</option>
+          <option value="coder">👨‍💻 Coder</option>
+          <option value="friend">🤝 Friend</option>
+          <option value="doctor">🩺 Health Guide</option>
+          <option value="writer">✍️ Writer</option>
+          <option value="translator">🌍 Translator</option>
+        </select>
       </div>
 
       <div id="historyList" class="history-list"></div>
 
       <div class="side-foot">
+        <div class="side-tools">
+          <button class="side-tool" id="dashBtn" title="Usage dashboard">📊 Dashboard</button>
+          <button class="side-tool" id="promptsBtn" title="Prompt library">📚 Prompts</button>
+          <button class="side-tool" id="cmdkBtn" title="Command palette (Ctrl+K)">⌨️ Commands</button>
+          <button class="side-tool" id="codeBtn" title="Code canvas">💻 Code</button>
+        </div>
         <div class="swatches" title="Theme color">
           <button class="swatch" data-a1="#22d3ee" data-a2="#06b6d4" style="--c:#22d3ee" aria-label="Cyan theme"></button>
           <button class="swatch" data-a1="#a855f7" data-a2="#7c3aed" style="--c:#a855f7" aria-label="Violet theme"></button>
@@ -97,6 +112,12 @@
           </select>
           <span class="online">Online</span>
         </div>
+        <button id="webBtn" class="icon-btn" title="Live web search: OFF" aria-label="Toggle live web search" aria-pressed="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        </button>
+        <button id="callBtn" class="icon-btn" title="Voice call mode" aria-label="Start voice call">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </button>
         <button id="ttsBtn" class="icon-btn" title="AI voice: OFF" aria-label="Toggle AI voice replies" aria-pressed="false">
           <svg class="ic-vol-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
           <svg class="ic-vol-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
@@ -148,7 +169,15 @@
 
       <!-- Composer -->
       <div id="composerWrap">
+        <div id="attachBar" class="hidden">
+          <span id="attachChip">📄 <b id="attachName"></b> <span id="attachMeta"></span>
+            <button id="attachRemove" title="Remove attachment" aria-label="Remove attachment">✕</button>
+          </span>
+        </div>
         <div id="composer">
+          <button id="attachBtn" class="composer-btn" aria-label="Attach file" title="Attach PDF / DOCX / TXT file">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
           <textarea id="input" rows="1" placeholder="Ask SEA AI anything… or type /imagine a cat" autocomplete="off"></textarea>
           <button id="micBtn" class="composer-btn mic" aria-label="Voice input" title="Speak your question">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
@@ -162,6 +191,99 @@
       </div>
     </main>
   </div>
+
+  <!-- ============ COMMAND PALETTE (Ctrl+K) ============ -->
+  <div id="cmdk" class="modal" aria-hidden="true">
+    <div class="modal-card cmdk-card" role="dialog" aria-label="Command palette">
+      <input id="cmdkInput" type="text" placeholder="Type a command or search chats…" autocomplete="off" />
+      <div id="cmdkList" class="cmdk-list"></div>
+      <div class="cmdk-hint">↑↓ navigate · ↵ select · esc close</div>
+    </div>
+  </div>
+
+  <!-- ============ USAGE DASHBOARD ============ -->
+  <div id="dashModal" class="modal" aria-hidden="true">
+    <div class="modal-card dash-card" role="dialog" aria-label="Usage dashboard">
+      <div class="modal-head">
+        <h3>📊 Usage Dashboard</h3>
+        <button class="modal-close" data-close="dashModal" aria-label="Close">✕</button>
+      </div>
+      <div class="stat-grid" id="statGrid"></div>
+      <div class="chart-wrap">
+        <div class="chart-title">Messages — last 7 days</div>
+        <div class="chart" id="weekChart"></div>
+      </div>
+      <div class="dash-foot">POWERED BY SEA</div>
+    </div>
+  </div>
+
+  <!-- ============ PROMPT LIBRARY ============ -->
+  <div id="promptModal" class="modal" aria-hidden="true">
+    <div class="modal-card prompt-card" role="dialog" aria-label="Prompt library">
+      <div class="modal-head">
+        <h3>📚 Prompt Library</h3>
+        <button class="modal-close" data-close="promptModal" aria-label="Close">✕</button>
+      </div>
+      <div class="prompt-save-row">
+        <input id="promptInput" type="text" placeholder="Write a prompt to save…" maxlength="500" />
+        <button id="promptSaveBtn" class="btn-grad">＋ Save</button>
+      </div>
+      <div id="promptList" class="prompt-list"></div>
+      <div class="empty-mini" id="promptEmpty">No saved prompts yet — save your best ones!</div>
+    </div>
+  </div>
+
+  <!-- ============ CODE CANVAS ============ -->
+  <div id="codeModal" class="modal" aria-hidden="true">
+    <div class="modal-card code-card" role="dialog" aria-label="Code canvas">
+      <div class="modal-head">
+        <h3>💻 Code Canvas</h3>
+        <div class="code-head-actions">
+          <select id="codeLang" aria-label="Language">
+            <option value="js">JavaScript</option>
+            <option value="python">Python</option>
+            <option value="html">HTML / CSS</option>
+          </select>
+          <button id="codeRunBtn" class="btn-grad">▶ Run</button>
+          <button class="modal-close" data-close="codeModal" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <textarea id="codeEditor" spellcheck="false">// Write JS and hit Run — console.log appears below
+const colors = ["cyan", "violet", "pink"];
+colors.forEach((c, i) => console.log(`Wave ${i + 1}: ${c}`));
+console.log("🌊 POWERED BY SEA");</textarea>
+      <div class="code-output">
+        <div class="code-output-label">Output</div>
+        <pre id="codeOut">—</pre>
+        <iframe id="codeFrame" sandbox="allow-scripts" title="HTML preview" class="hidden"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ VOICE CALL MODE ============ -->
+  <div id="callOverlay" class="hidden" aria-hidden="true">
+    <div class="call-orb"></div>
+    <div class="call-avatar">S</div>
+    <div class="call-name">SEA AI</div>
+    <div class="call-timer" id="callTimer">00:00</div>
+    <div class="call-status" id="callStatus">Listening…</div>
+    <div class="call-transcript" id="callTranscript"></div>
+    <div class="call-actions">
+      <button id="callMuteBtn" class="call-btn" title="Mute" aria-label="Mute">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      </button>
+      <button id="callEndBtn" class="call-btn end" title="End call" aria-label="End call">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+      </button>
+      <button id="callSpeakerBtn" class="call-btn" title="Speaker" aria-label="Speaker">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      </button>
+    </div>
+    <div class="call-hint">Speak naturally — SEA AI listens, thinks, then replies aloud</div>
+  </div>
+
+  <!-- Hidden file input -->
+  <input type="file" id="fileInput" class="hidden" accept=".txt,.md,.csv,.json,.pdf,.docx,.doc,.js,.py,.html,.css,.xml,.log,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
 
   <!-- Image viewer -->
   <div id="imgViewer"><img alt="Generated image preview" /></div>
