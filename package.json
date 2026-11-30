@@ -4,7 +4,8 @@
   "description": "SEA AI — futuristic multi-color AI assistant with live web search, voice, images & more. Powered by SEA.",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "build": "echo 'no build — static site'"
   },
   "keywords": ["ai", "chat", "sea-ai", "assistant"],
   "author": "SEA",
