@@ -1138,6 +1138,21 @@ print("🌊 POWERED BY SEA")`,
   }
 
   /* ---------- AI request (same-origin proxy → direct fallback) ---------- */
+  // Pollinations Classic API returns 503 when at capacity ("Retry after 10s")
+  // → wait 10s and retry once before giving up on this endpoint.
+  async function fetchWithRetry(url, opts) {
+    let res = await fetch(url, opts);
+    if (res.status === 503 || res.status === 429) {
+      try { res.body && res.body.cancel(); } catch (_) {}
+      await new Promise((r) => setTimeout(r, 10000));
+      if (opts.signal && opts.signal.aborted) {
+        const e = new Error("Aborted"); e.name = "AbortError"; throw e;
+      }
+      res = await fetch(url, opts);
+    }
+    return res;
+  }
+
   async function askAI(history, webSources) {
     abortCtrl = new AbortController();
     let sys = PERSONAS[personaSelect.value] || SYSTEM_PROMPT;
@@ -1156,7 +1171,7 @@ print("🌊 POWERED BY SEA")`,
     for (const endpoint of endpoints) {
       // ---- streaming attempt ----
       try {
-        const res = await fetch(endpoint, {
+        const res = await fetchWithRetry(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
@@ -1203,7 +1218,7 @@ print("🌊 POWERED BY SEA")`,
 
       // ---- non-streaming fallback for this endpoint ----
       try {
-        const res2 = await fetch(endpoint, {
+        const res2 = await fetchWithRetry(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...body, stream: false }),
