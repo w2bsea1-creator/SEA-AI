@@ -1140,10 +1140,11 @@ print("🌊 POWERED BY SEA")`,
   /* ---------- AI request (same-origin proxy → direct fallback) ---------- */
   // Pollinations Classic API returns 503 when at capacity ("Retry after 10s")
   // → wait 10s and retry once before giving up on this endpoint.
-  async function fetchWithRetry(url, opts) {
+  async function fetchWithRetry(url, opts, onWait) {
     let res = await fetch(url, opts);
     if (res.status === 503 || res.status === 429) {
       try { res.body && res.body.cancel(); } catch (_) {}
+      if (onWait) { try { onWait(); } catch (_) {} }
       await new Promise((r) => setTimeout(r, 10000));
       if (opts.signal && opts.signal.aborted) {
         const e = new Error("Aborted"); e.name = "AbortError"; throw e;
@@ -1176,11 +1177,11 @@ print("🌊 POWERED BY SEA")`,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
           signal: abortCtrl.signal,
-        });
+        }, () => { try { yieldCb("", "⏳ Rate limited — retrying in 10s…"); } catch (_) {} });
         if (res.ok && res.body) {
           const reader = res.body.getReader();
           const dec = new TextDecoder();
-          let buf = "", full = "";
+          let buf = "", full = "", think = "";
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
@@ -1194,10 +1195,13 @@ print("🌊 POWERED BY SEA")`,
               if (data === "[DONE]") continue;
               try {
                 const j = JSON.parse(data);
+                const dj = j.choices?.[0]?.delta || {};
                 const delta =
-                  j.choices?.[0]?.delta?.content ??
+                  dj.content ??
                   j.choices?.[0]?.message?.content ?? "";
-                if (delta) { full += delta; yieldCb(full); }
+                if (dj.reasoning) think += dj.reasoning;
+                if (delta) full += delta;
+                if (delta || think) yieldCb(full, think);
               } catch (_) {}
             }
           }
@@ -1223,7 +1227,7 @@ print("🌊 POWERED BY SEA")`,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...body, stream: false }),
           signal: abortCtrl.signal,
-        });
+        }, () => { try { yieldCb("", "⏳ Rate limited — retrying in 10s…"); } catch (_) {} });
         if (res2.ok) {
           const j = await res2.json();
           const txt = j.choices?.[0]?.message?.content || "";
@@ -1313,20 +1317,30 @@ print("🌊 POWERED BY SEA")`,
     streaming = true;
     sendBtn.classList.add("streaming");
     const bubble = messagesEl.lastElementChild.querySelector(".bubble");
+    let lastPaint = 0;
 
-    yieldCb = (full) => {
+    yieldCb = (full, think) => {
       pending.content = full;
-      bubble.innerHTML = mdRender(full) + '<span class="typing"><i></i><i></i><i></i></span>';
+      // throttle: repaint at most every 90ms (fast streams stay smooth, not janky)
+      const now = Date.now();
+      if (now - lastPaint < 90) return;
+      lastPaint = now;
+      const thinkHtml = !full && think
+        ? `<span class="think-bubble">💭 ${escapeHtml(think.slice(-260))}</span>`
+        : "";
+      bubble.innerHTML = thinkHtml + mdRender(full) + '<span class="typing"><i></i><i></i><i></i></span>';
       scrollBottom();
     };
 
     try {
-      const history = c.messages
+      // SPEED: cap history — keep first 2 messages (context) + last 16 (recency)
+      let history = c.messages
         .filter((m) => !m.pending)
         .map((m) => ({
           role: m.role === "user" ? "user" : "assistant",
           content: m.content,
         }));
+      if (history.length > 18) history = history.slice(0, 2).concat(history.slice(-16));
       // strip display/file meta fields that aren't needed by API — content already has file inlined
 
       // LIVE WEB SEARCH
