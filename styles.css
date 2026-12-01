@@ -527,6 +527,12 @@ body::after{
   cursor:pointer;transition:.16s;font-family:inherit;
 }
 .side-tool:hover{background:var(--panel2);color:var(--text);transform:translateY(-1px);border-color:color-mix(in srgb,var(--a1) 45%,transparent)}
+.side-tool.dl-tool{grid-column:1/-1;background:linear-gradient(120deg,rgba(34,211,238,.18),rgba(168,85,247,.22),rgba(236,72,153,.18));border-color:rgba(168,85,247,.45);color:#fff;font-weight:700;position:relative;overflow:hidden;animation:dlPulse 2.6s ease-in-out infinite}
+.side-tool.dl-tool::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 20%,rgba(255,255,255,.25) 50%,transparent 80%);transform:translateX(-120%);animation:dlShine 3s ease-in-out infinite}
+@keyframes dlPulse{0%,100%{box-shadow:0 0 0 0 rgba(168,85,247,.35)}50%{box-shadow:0 0 16px 3px rgba(34,211,238,.35)}}
+@keyframes dlShine{0%{transform:translateX(-120%)}55%,100%{transform:translateX(120%)}}
+.icon-btn.dl-top{background:linear-gradient(135deg,rgba(34,211,238,.2),rgba(168,85,247,.25));border-color:rgba(168,85,247,.5);animation:dlPulse 2.6s ease-in-out infinite}
+.icon-btn.dl-top:hover{transform:translateY(-2px);filter:brightness(1.15)}
 
 /* ---------- Attach ---------- */
 #attachBar{max-width:860px;margin:0 auto 8px;padding:0 2px}

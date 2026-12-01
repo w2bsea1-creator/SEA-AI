@@ -33,6 +33,8 @@
   const promptsBtn = $("#promptsBtn");
   const cmdkBtn = $("#cmdkBtn");
   const codeBtn = $("#codeBtn");
+  const dlBtn = $("#dlBtn");
+  const dlTopBtn = $("#dlTopBtn");
   const cmdk = $("#cmdk");
   const cmdkInput = $("#cmdkInput");
   const cmdkList = $("#cmdkList");
@@ -97,6 +99,21 @@
     "Be warm, human-like and conversational. Use clear formatting (markdown) for long answers. " +
     "When asked who you are, say you are SEA AI, made by SEA. " +
     "Sign off naturally only when it fits; never mention other AI models.";
+
+  /* ---------- SECRET: "who is sea" / "sea kon hay" → instant intro (no API) ---------- */
+  const SEA_INTRO_EN =
+    "OOOO! SEA is a rare identity! SEA stands for SOFTWARE ENGINEER ABDULLAH. SEA is the OWNER and CREATOR of this platform. It was created by Abdullah Asghar, a passionate young software developer who builds websites, AI tools, and powerful software projects. Abdullah is the mastermind behind SEA! 🚀";
+  const SEA_INTRO_RO =
+    "OOOO! SEA aik rare identity hai! SEA ka full form hai SOFTWARE ENGINEER ABDULLAH. SEA is platform ka OWNER aur CREATOR hai. Isay Abdullah Asghar ne create kiya hai. Ye ek passionate young software developer hai jo websites, AI tools aur powerful software projects banata hai. SEA ka asli mastermind Abdullah hai! 🚀";
+  function matchSeaIntro(raw) {
+    const t = String(raw || "").toLowerCase().replace(/^\s*\/+/, "").replace(/[?!,;:"'()]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!t) return null;
+    // Roman (spelling-tolerant): "sea kon hay" / "sea kaun hai" / "sea kon ho"
+    if (/\bsea\s+(kon|kaun|koun|kun|con)\s+(hay|hai|ho|hau|h)\b/.test(t)) return SEA_INTRO_RO;
+    // English: "who is sea" / "whos sea" / "who's sea" / "who are sea"
+    if (/\bwho\s*(?:'s|s| is| are)?\s+sea\b/.test(t)) return SEA_INTRO_EN;
+    return null;
+  }
 
   const PERSONAS = {
     sea:      SYSTEM_PROMPT,
@@ -993,6 +1010,7 @@ print("🌊 POWERED BY SEA")`,
       { ico: "📊", label: "Open usage dashboard", hint: "", run: () => { renderDashboard(); openModal(dashModal); } },
       { ico: "📚", label: "Open prompt library", hint: "", run: () => { renderPrompts(); openModal(promptModal); } },
       { ico: "💻", label: "Open code canvas", hint: "", run: () => openModal(codeModal) },
+      { ico: "⬇️", label: "Download SEA AI app", hint: "", run: () => { location.href = "download.html"; } },
       { ico: "🖼️", label: "Generate image (/imagine …)", hint: "", run: () => { input.value = "/imagine "; input.focus(); autoGrow(); } },
       { ico: "🗑️", label: "Clear current chat", hint: "", run: () => clearBtn.click() },
       { ico: "⬇️", label: "Export chat as Markdown", hint: "", run: () => exportChat("md") },
@@ -1333,6 +1351,17 @@ print("🌊 POWERED BY SEA")`,
     };
 
     try {
+      // SECRET: "who is sea" / "sea kon hay" → instant local intro (no API, instant speed)
+      let probeText = text;
+      if (reuseLastUser || !probeText) {
+        const lastUser = c.messages.slice().reverse().find((m) => m.role === "user");
+        probeText = (lastUser && (lastUser.display || lastUser.content)) || text;
+      }
+      const seaIntro = matchSeaIntro(probeText);
+      if (seaIntro) {
+        pending.pending = false;
+        pending.content = seaIntro;
+      } else {
       // SPEED: cap history — keep first 2 messages (context) + last 16 (recency)
       let history = c.messages
         .filter((m) => !m.pending)
@@ -1354,6 +1383,7 @@ print("🌊 POWERED BY SEA")`,
       pending.pending = false;
       pending.content = answer || "I couldn't generate a response. Please try again.";
       if (webSources.length) pending.sources = webSources;
+      }
     } catch (e) {
       if (e.name === "AbortError") {
         pending.pending = false;
@@ -1486,6 +1516,8 @@ print("🌊 POWERED BY SEA")`,
   promptsBtn.addEventListener("click", () => { renderPrompts(); openModal(promptModal); closeSidebar(); });
   cmdkBtn.addEventListener("click", () => { closeSidebar(); openCmdk(); });
   codeBtn.addEventListener("click", () => { openModal(codeModal); closeSidebar(); });
+  if (dlBtn) dlBtn.addEventListener("click", () => { location.href = "download.html"; });
+  if (dlTopBtn) dlTopBtn.addEventListener("click", () => { location.href = "download.html"; });
 
   promptSaveBtn.addEventListener("click", () => {
     const t = promptInput.value.trim();

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#05060f" />
+  <title>Download SEA AI</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305060f'/%3E%3Cpath d='M4 18c4-8 8 8 12 0s8-8 12 0' fill='none' stroke='%2322d3ee' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>
+    :root{
+      --bg:#05060f;--panel:rgba(255,255,255,.045);--line:rgba(255,255,255,.1);
+      --text:#e8ecff;--muted:#98a2c0;
+      --a1:#22d3ee;--a2:#a855f7;--a3:#ec4899;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{
+      min-height:100vh;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+      background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;
+      padding:26px 16px 30px;position:relative;overflow-x:hidden;
+    }
+    .orb{position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0}
+    .o1{width:46vw;height:46vw;background:rgba(34,211,238,.16);top:-12vw;left:-12vw;animation:float1 14s ease-in-out infinite}
+    .o2{width:42vw;height:42vw;background:rgba(168,85,247,.18);bottom:-10vw;right:-10vw;animation:float2 16s ease-in-out infinite}
+    .o3{width:30vw;height:30vw;background:rgba(236,72,153,.12);top:40%;left:55%;animation:float1 18s ease-in-out infinite reverse}
+    @keyframes float1{0%,100%{transform:translate(0,0)}50%{transform:translate(28px,34px)}}
+    @keyframes float2{0%,100%{transform:translate(0,0)}50%{transform:translate(-34px,-26px)}}
+    .wrap{position:relative;z-index:1;width:100%;max-width:560px;display:flex;flex-direction:column;gap:18px;align-items:center;text-align:center}
+    .logo{display:flex;align-items:center;gap:10px;font-size:1.05rem;letter-spacing:1px}
+    .logo svg{filter:drop-shadow(0 0 10px rgba(34,211,238,.7))}
+    .logo b{background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3));-webkit-background-clip:text;background-clip:text;color:transparent}
+    .card{
+      width:100%;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.03));
+      border:1px solid var(--line);border-radius:24px;padding:30px 22px 26px;
+      backdrop-filter:blur(16px);box-shadow:0 20px 50px rgba(0,0,0,.45);
+      animation:rise .55s ease-out both;
+    }
+    @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+    .app-icon{
+      width:86px;height:86px;margin:0 auto 16px;border-radius:22px;display:grid;place-items:center;
+      background:linear-gradient(135deg,#0b1226,#141b38);border:1px solid rgba(168,85,247,.45);
+      box-shadow:0 0 30px rgba(168,85,247,.35),inset 0 0 22px rgba(34,211,238,.15);
+      animation:iconGlow 3s ease-in-out infinite;
+    }
+    @keyframes iconGlow{0%,100%{box-shadow:0 0 22px rgba(168,85,247,.3),inset 0 0 18px rgba(34,211,238,.12)}50%{box-shadow:0 0 42px rgba(34,211,238,.45),inset 0 0 26px rgba(236,72,153,.2)}}
+    h1{font-size:1.75rem;line-height:1.2}
+    h1 span{background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3));-webkit-background-clip:text;background-clip:text;color:transparent}
+    .sub{color:var(--muted);font-size:.95rem;margin-top:8px;line-height:1.55}
+    .device-chip{
+      display:inline-flex;gap:8px;align-items:center;margin-top:14px;padding:7px 14px;border-radius:999px;
+      background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.35);font-size:.82rem;color:#b9f3ff;
+      animation:chipBlink 2.4s ease-in-out infinite;
+    }
+    @keyframes chipBlink{0%,100%{box-shadow:0 0 0 0 rgba(34,211,238,.25)}50%{box-shadow:0 0 14px 2px rgba(34,211,238,.3)}}
+    .dl-main{
+      margin-top:22px;width:100%;border:none;cursor:pointer;border-radius:16px;padding:17px 20px;
+      font-size:1.06rem;font-weight:800;letter-spacing:.4px;color:#fff;position:relative;overflow:hidden;
+      background:linear-gradient(120deg,var(--a1),var(--a2),var(--a3),var(--a1));
+      background-size:300% 100%;animation:flow 3.5s linear infinite,dlPulse 2.6s ease-in-out infinite;
+      box-shadow:0 10px 30px rgba(168,85,247,.4);transition:transform .15s,filter .15s;
+    }
+    .dl-main:hover{transform:translateY(-2px);filter:brightness(1.1)}
+    .dl-main:active{transform:scale(.98)}
+    .dl-main::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 25%,rgba(255,255,255,.35) 50%,transparent 75%);transform:translateX(-120%);animation:shine 3s ease-in-out infinite}
+    @keyframes flow{0%{background-position:0% 50%}100%{background-position:300% 50%}}
+    @keyframes dlPulse{0%,100%{box-shadow:0 8px 26px rgba(168,85,247,.4)}50%{box-shadow:0 8px 38px rgba(34,211,238,.55)}}
+    @keyframes shine{0%{transform:translateX(-120%)}55%,100%{transform:translateX(120%)}}
+    .steps{margin-top:18px;text-align:left;display:none;gap:10px;flex-direction:column;
+      background:rgba(34,211,238,.07);border:1px solid rgba(34,211,238,.3);border-radius:14px;padding:14px 16px;
+      animation:rise .35s ease-out both;}
+    .steps.show{display:flex}
+    .steps h3{font-size:.92rem;color:#a5f3fc;margin-bottom:4px}
+    .steps ol{padding-left:18px;color:var(--muted);font-size:.88rem;line-height:1.7}
+    .steps li b{color:var(--text)}
+    .features{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+    .feat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 8px;font-size:.72rem;color:var(--muted);transition:.2s}
+    .feat:hover{border-color:rgba(168,85,247,.45);transform:translateY(-2px)}
+    .feat .ico{font-size:1.3rem;display:block;margin-bottom:6px}
+    .foot{position:relative;z-index:1;width:100%;max-width:560px;margin-top:26px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+    .powered{font-size:.78rem;letter-spacing:2px;color:var(--muted);font-weight:700}
+    .powered span{background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3));-webkit-background-clip:text;background-clip:text;color:transparent}
+    .know{font-size:.86rem;color:var(--muted)}
+    .know a{color:var(--a1);text-decoration:none;font-weight:700;border-bottom:1px dashed rgba(34,211,238,.6);transition:.2s}
+    .know a:hover{color:var(--a3);border-color:var(--a3)}
+    .back{font-size:.84rem;color:var(--muted);text-decoration:none;transition:.2s}
+    .back:hover{color:var(--text)}
+    #status{min-height:1.2em;font-size:.84rem;margin-top:10px;color:#86efac}
+    @media (max-width:480px){
+      h1{font-size:1.45rem}
+      .features{grid-template-columns:repeat(3,1fr);gap:8px}
+      .feat{font-size:.68rem;padding:10px 6px}
+      .card{padding:26px 16px 22px}
+    }
+  </style>
+</head>
+<body>
+  <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+  <div class="wrap">
+    <div class="logo">
+      <svg width="34" height="22" viewBox="0 0 34 22" fill="none"><path d="M2 12C6 4 10 18 17 11S28 4 32 12" stroke="#22d3ee" stroke-width="2.6" stroke-linecap="round"/><path d="M2 16C6 8 10 22 17 15S28 8 32 16" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" opacity=".7"/></svg>
+      <b>SEA AI</b>
+    </div>
+    <div class="card">
+      <div class="app-icon">
+        <svg width="46" height="30" viewBox="0 0 34 22" fill="none"><path d="M2 12C6 4 10 18 17 11S28 4 32 12" stroke="#22d3ee" stroke-width="2.8" stroke-linecap="round"/><path d="M2 16C6 8 10 22 17 15S28 8 32 16" stroke="#a855f7" stroke-width="2" stroke-linecap="round" opacity=".75"/></svg>
+      </div>
+      <h1>Download <span>SEA AI</span></h1>
+      <p class="sub" id="subLine">Install SEA AI on your device — mobile ya laptop, dono par kaam karega. Fast, offline-ready aur hamesha saath.</p>
+      <div class="device-chip" id="deviceChip">📱 Detecting device…</div>
+      <button class="dl-main" id="dlBtn">⬇️ &nbsp;Download SEA AI</button>
+      <div id="status"></div>
+      <div class="steps" id="steps">
+        <h3 id="stepsTitle">Manual install steps</h3>
+        <ol id="stepsList"></ol>
+      </div>
+      <div class="features">
+        <div class="feat"><span class="ico">⚡</span>Ultra fast replies</div>
+        <div class="feat"><span class="ico">🎨</span>Futuristic design</div>
+        <div class="feat"><span class="ico">🌐</span>Works offline</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="powered">POWERED BY <span>SEA</span></div>
+    <div class="know">If you want to know information of SEA, <a href="about.html">click here</a></div>
+    <a class="back" href="./">← Back to chat</a>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+
+      var ua = navigator.userAgent || "";
+      var isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      var isAndroid = /android/i.test(ua);
+      var isMobile = isIOS || isAndroid || /mobile/i.test(ua);
+      var chip = document.getElementById("deviceChip");
+      var sub = document.getElementById("subLine");
+      var btn = document.getElementById("dlBtn");
+      var statusEl = document.getElementById("status");
+      var steps = document.getElementById("steps");
+      var stepsTitle = document.getElementById("stepsTitle");
+      var stepsList = document.getElementById("stepsList");
+
+      if (isMobile) {
+        chip.textContent = "📱 Mobile detected — app will install on your phone";
+        sub.textContent = "Phone par install karo — home screen par SEA AI icon aa jayega, ek tap mein khulega.";
+      } else {
+        chip.textContent = "💻 Laptop detected — app will install on your computer";
+        sub.textContent = "Laptop par install karo — desktop par SEA AI app mil jayegi, start menu / dock se khulegi.";
+      }
+
+      var deferred = null;
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        deferred = e;
+        statusEl.textContent = "✅ Ready to install!";
+      });
+      window.addEventListener("appinstalled", function () {
+        statusEl.textContent = "🎉 SEA AI installed successfully! Ab apne device par open karein.";
+        btn.textContent = "✅ Installed — Open App";
+      });
+
+      function showSteps(kind) {
+        steps.classList.add("show");
+        if (kind === "ios") {
+          stepsTitle.textContent = "📱 iPhone / iPad par install karein:";
+          stepsList.innerHTML =
+            "<li>Safari mein yeh page <b>kholein</b> (abhi jaisa)</li>" +
+            "<li>Neeche <b>Share</b> button dabayein ⬆️</li>" +
+            "<li><b>Add to Home Screen</b> chunein</li>" +
+            "<li><b>Add</b> par tap karein — ho gaya! ✅</li>";
+        } else if (kind === "android") {
+          stepsTitle.textContent = "📱 Android par install karein:";
+          stepsList.innerHTML =
+            "<li>Chrome mein yeh page <b>kholein</b></li>" +
+            "<li>Top-right <b>⋮ menu</b> dabayein</li>" +
+            "<li><b>Install app</b> / <b>Add to Home screen</b> chunein</li>" +
+            "<li><b>Install</b> par confirm karein ✅</li>";
+        } else {
+          stepsTitle.textContent = "💻 Laptop par install karein:";
+          stepsList.innerHTML =
+            "<li>Chrome ya Edge mein yeh page <b>kholein</b></li>" +
+            "<li>Address bar mein <b>Install icon</b> ➜ click karein (ya ⋮ menu → <b>Install SEA AI</b>)</li>" +
+            "<li><b>Install</b> par confirm karein — desktop par app mil jayegi ✅</li>" +
+            "<li>Safari (Mac) mein: <b>File → Add to Dock</b> chunein</li>";
+        }
+      }
+
+      btn.addEventListener("click", function () {
+        if (deferred) {
+          deferred.prompt();
+          deferred.userChoice.then(function (r) {
+            if (r.outcome === "accepted") {
+              statusEl.textContent = "🎉 Installing… device par SEA AI aa rahi hai!";
+            } else {
+              statusEl.textContent = "Install cancel ho gaya — neeche steps se manually install kar sakte hain.";
+              showSteps(isIOS ? "ios" : isAndroid ? "android" : "desktop");
+            }
+            deferred = null;
+          });
+          return;
+        }
+        // No install prompt (iOS Safari / already installed / unsupported) → manual steps
+        statusEl.textContent = "👇 Neeche diye gaye steps follow karein:";
+        showSteps(isIOS ? "ios" : isAndroid ? "android" : "desktop");
+        steps.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+
+      // If browser supports install but prompt not fired yet, hint user
+      if (!isIOS && window.matchMedia("(display-mode: browser)").matches) {
+        // Chrome fires beforeinstallprompt soon after load; give feedback if slow
+        setTimeout(function () {
+          if (!deferred && statusEl.textContent === "") {
+            statusEl.textContent = "Tip: agar button kaam na kare to ⋮ menu se 'Install app' chunein.";
+          }
+        }, 2500);
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#05060f" />
+  <title>About SEA — SOFTWARE ENGINEER ABDULLAH</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305060f'/%3E%3Cpath d='M4 18c4-8 8 8 12 0s8-8 12 0' fill='none' stroke='%2322d3ee' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>
+    :root{
+      --bg:#05060f;--panel:rgba(255,255,255,.045);--line:rgba(255,255,255,.1);
+      --text:#e8ecff;--muted:#98a2c0;
+      --a1:#22d3ee;--a2:#a855f7;--a3:#ec4899;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{
+      min-height:100vh;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+      background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;
+      padding:26px 16px 30px;position:relative;overflow-x:hidden;line-height:1.7;
+    }
+    .orb{position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0}
+    .o1{width:46vw;height:46vw;background:rgba(34,211,238,.15);top:-12vw;left:-12vw;animation:float1 14s ease-in-out infinite}
+    .o2{width:42vw;height:42vw;background:rgba(168,85,247,.17);bottom:-10vw;right:-10vw;animation:float2 16s ease-in-out infinite}
+    .o3{width:30vw;height:30vw;background:rgba(236,72,153,.12);top:45%;left:60%;animation:float1 18s ease-in-out infinite reverse}
+    @keyframes float1{0%,100%{transform:translate(0,0)}50%{transform:translate(28px,34px)}}
+    @keyframes float2{0%,100%{transform:translate(0,0)}50%{transform:translate(-34px,-26px)}}
+    .wrap{position:relative;z-index:1;width:100%;max-width:680px;display:flex;flex-direction:column;gap:18px}
+    .hero{
+      text-align:center;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.03));
+      border:1px solid var(--line);border-radius:24px;padding:34px 22px 28px;
+      backdrop-filter:blur(16px);box-shadow:0 20px 50px rgba(0,0,0,.45);
+      animation:rise .55s ease-out both;
+    }
+    @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+    .hero h1{
+      font-size:clamp(1.4rem,4.5vw,2rem);line-height:1.3;
+      background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3),var(--a1));
+      background-size:300% 100%;animation:flow 4s linear infinite;
+      -webkit-background-clip:text;background-clip:text;color:transparent;
+    }
+    @keyframes flow{0%{background-position:0% 50%}100%{background-position:300% 50%}}
+    .badge{
+      display:inline-flex;gap:8px;align-items:center;margin-bottom:14px;padding:7px 16px;border-radius:999px;
+      background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.4);font-size:.8rem;letter-spacing:1.5px;
+      color:#e9d5ff;font-weight:700;animation:chipBlink 2.6s ease-in-out infinite;
+    }
+    @keyframes chipBlink{0%,100%{box-shadow:0 0 0 0 rgba(168,85,247,.25)}50%{box-shadow:0 0 16px 2px rgba(34,211,238,.3)}}
+    .card{
+      background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.025));
+      border:1px solid var(--line);border-radius:20px;padding:24px 24px;
+      backdrop-filter:blur(12px);animation:rise .55s .1s ease-out both;
+    }
+    .card p{color:var(--muted);font-size:.97rem;margin-bottom:12px}
+    .card p:last-child{margin-bottom:0}
+    .card p b,.card p strong{color:var(--text)}
+    .grad{
+      background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3));
+      -webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;
+    }
+    .section-title{font-size:1.02rem;margin-bottom:14px;color:var(--text)}
+    .projects{list-style:none;display:flex;flex-direction:column;gap:10px;counter-reset:proj}
+    .projects li{counter-increment:proj}
+    .projects a{
+      display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text);
+      background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 16px;
+      transition:.2s;font-size:.92rem;word-break:break-all;
+    }
+    .projects a::before{
+      content:counter(proj);flex:0 0 auto;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+      background:linear-gradient(135deg,var(--a1),var(--a2));font-size:.8rem;font-weight:800;color:#fff;
+    }
+    .projects a:hover{border-color:rgba(168,85,247,.55);transform:translateX(4px);box-shadow:0 6px 20px rgba(168,85,247,.2)}
+    .projects a span.url{color:var(--a1);font-size:.84rem}
+    .remember{
+      text-align:center;background:linear-gradient(120deg,rgba(34,211,238,.1),rgba(168,85,247,.12),rgba(236,72,153,.1));
+      border:1px solid rgba(168,85,247,.4);border-radius:20px;padding:22px;
+      animation:rise .55s .2s ease-out both;
+    }
+    .remember .name{font-size:1.15rem;font-weight:900;letter-spacing:1px}
+    .crown{
+      text-align:center;background:linear-gradient(160deg,rgba(250,204,21,.1),rgba(255,255,255,.04));
+      border:1px solid rgba(250,204,21,.4);border-radius:20px;padding:24px 18px;
+      animation:rise .55s .3s ease-out both;box-shadow:0 0 30px rgba(250,204,21,.12);
+    }
+    .crown .main{font-size:1.1rem;font-weight:900;color:#fde68a}
+    .crown .roles{margin-top:6px;font-size:.86rem;letter-spacing:2.5px;color:#fef3c7;font-weight:700}
+    .foot{position:relative;z-index:1;width:100%;max-width:680px;margin-top:26px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+    .powered{font-size:.78rem;letter-spacing:2px;color:var(--muted);font-weight:700}
+    .powered span{background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3));-webkit-background-clip:text;background-clip:text;color:transparent}
+    .nav{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+    .nav a{font-size:.85rem;color:var(--muted);text-decoration:none;transition:.2s}
+    .nav a:hover{color:var(--a1)}
+    @media (max-width:480px){
+      .card{padding:20px 16px}
+      .hero{padding:28px 16px 24px}
+      .projects a{font-size:.86rem}
+    }
+  </style>
+</head>
+<body>
+  <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+  <div class="wrap">
+    <div class="hero">
+      <div class="badge">👑 IDENTITY OF SEA</div>
+      <h1>🔥 OOOOO! YOU WANT TO KNOW ABOUT SEA?</h1>
+    </div>
+
+    <div class="card">
+      <p><b class="grad">SEA stands for SOFTWARE ENGINEER ABDULLAH.</b></p>
+      <p><b>SEA</b> is the official identity of <b class="grad">Abdullah Asghar</b>, the <b>OWNER, FOUNDER, and CREATOR</b> of the SEA universe.</p>
+      <p>Abdullah is a young and ambitious software developer with a vision to create something extraordinary in the digital world. He builds websites, develops software, explores artificial intelligence, and transforms creative ideas into real digital experiences.</p>
+    </div>
+
+    <div class="card">
+      <div class="section-title">🌐 <b>ABDULLAH'S OFFICIAL PROJECTS &amp; WEBSITES:</b></div>
+      <ol class="projects">
+        <li><a href="https://websitefreelinks.vercel.app/" target="_blank" rel="noopener noreferrer">Website Free Links <span class="url">websitefreelinks.vercel.app</span></a></li>
+        <li><a href="https://zippy-sawine-ccb728.netlify.app/" target="_blank" rel="noopener noreferrer">SEA SHEETS <span class="url">zippy-sawine-ccb728.netlify.app</span></a></li>
+        <li><a href="https://seaai.vercel.app/" target="_blank" rel="noopener noreferrer">SEA AI <span class="url">seaai.vercel.app</span></a></li>
+      </ol>
+      <p style="margin-top:14px">His mission is to develop innovative digital experiences, create powerful tools, and make the SEA identity stand out.</p>
+    </div>
+
+    <div class="remember">
+      <div class="name grad">Remember the name: ABDULLAH ASGHAR.</div>
+      <p style="color:var(--muted);margin-top:8px;font-size:.93rem">He is the mind behind SEA. He doesn't just dream about building the future; he works to make it happen.</p>
+    </div>
+
+    <div class="crown">
+      <div class="main">👑 SEA = SOFTWARE ENGINEER ABDULLAH</div>
+      <div class="roles">OWNER | FOUNDER | CREATOR</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="powered">POWERED BY <span>SEA</span></div>
+    <div class="nav">
+      <a href="./">← Back to chat</a>
+      <a href="download.html">⬇️ Download SEA AI</a>
+    </div>
+  </div>
+</body>
+</html>

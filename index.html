@@ -83,6 +83,7 @@
           <button class="side-tool" id="promptsBtn" title="Prompt library">📚 Prompts</button>
           <button class="side-tool" id="cmdkBtn" title="Command palette (Ctrl+K)">⌨️ Commands</button>
           <button class="side-tool" id="codeBtn" title="Code canvas">💻 Code</button>
+          <button class="side-tool dl-tool" id="dlBtn" title="Download SEA AI app">⬇️ Download</button>
         </div>
         <div class="swatches" title="Theme color">
           <button class="swatch" data-a1="#22d3ee" data-a2="#06b6d4" style="--c:#22d3ee" aria-label="Cyan theme"></button>
@@ -124,6 +125,9 @@
         </button>
         <button id="exportBtn" class="icon-btn" title="Export chat" aria-label="Export chat">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button id="dlTopBtn" class="icon-btn dl-top" title="Download SEA AI app" aria-label="Download SEA AI app">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
         </button>
         <button id="replayVoiceBtn" class="icon-btn" title="Replay welcome voice" aria-label="Replay welcome voice">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
@@ -299,6 +303,13 @@ console.log("🌊 POWERED BY SEA");</textarea>
         navigator.serviceWorker.register("sw.js").catch(() => {});
       });
     }
+    // Capture install prompt → topbar download button glows faster when ready
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      window.__pwaInstall = e;
+      const b = document.getElementById("dlTopBtn");
+      if (b) b.style.animationDuration = "1.1s";
+    });
   </script>
 </body>
 </html>
