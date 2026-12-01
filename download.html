@@ -105,7 +105,7 @@
         <svg width="46" height="30" viewBox="0 0 34 22" fill="none"><path d="M2 12C6 4 10 18 17 11S28 4 32 12" stroke="#22d3ee" stroke-width="2.8" stroke-linecap="round"/><path d="M2 16C6 8 10 22 17 15S28 8 32 16" stroke="#a855f7" stroke-width="2" stroke-linecap="round" opacity=".75"/></svg>
       </div>
       <h1>Download <span>SEA AI</span></h1>
-      <p class="sub" id="subLine">Install SEA AI on your device — mobile ya laptop, dono par kaam karega. Fast, offline-ready aur hamesha saath.</p>
+      <p class="sub" id="subLine">Install SEA AI on your device — works on mobile and laptop. Fast, offline-ready, always with you.</p>
       <div class="device-chip" id="deviceChip">📱 Detecting device…</div>
       <button class="dl-main" id="dlBtn">⬇️ &nbsp;Download SEA AI</button>
       <div id="status"></div>
@@ -145,10 +145,10 @@
 
       if (isMobile) {
         chip.textContent = "📱 Mobile detected — app will install on your phone";
-        sub.textContent = "Phone par install karo — home screen par SEA AI icon aa jayega, ek tap mein khulega.";
+        sub.textContent = "Install on your phone — the SEA AI icon will appear on your home screen and open in one tap.";
       } else {
         chip.textContent = "💻 Laptop detected — app will install on your computer";
-        sub.textContent = "Laptop par install karo — desktop par SEA AI app mil jayegi, start menu / dock se khulegi.";
+        sub.textContent = "Install on your laptop — the SEA AI app will appear on your desktop and open from the Start menu / Dock.";
       }
 
       var deferred = null;
@@ -158,33 +158,33 @@
         statusEl.textContent = "✅ Ready to install!";
       });
       window.addEventListener("appinstalled", function () {
-        statusEl.textContent = "🎉 SEA AI installed successfully! Ab apne device par open karein.";
+        statusEl.textContent = "🎉 SEA AI installed successfully! Open it from your device.";
         btn.textContent = "✅ Installed — Open App";
       });
 
       function showSteps(kind) {
         steps.classList.add("show");
         if (kind === "ios") {
-          stepsTitle.textContent = "📱 iPhone / iPad par install karein:";
+          stepsTitle.textContent = "📱 Install on iPhone / iPad:";
           stepsList.innerHTML =
-            "<li>Safari mein yeh page <b>kholein</b> (abhi jaisa)</li>" +
-            "<li>Neeche <b>Share</b> button dabayein ⬆️</li>" +
-            "<li><b>Add to Home Screen</b> chunein</li>" +
-            "<li><b>Add</b> par tap karein — ho gaya! ✅</li>";
+            "<li>Open this page in <b>Safari</b> (as you are now)</li>" +
+            "<li>Tap the <b>Share</b> button below ⬆️</li>" +
+            "<li>Choose <b>Add to Home Screen</b></li>" +
+            "<li>Tap <b>Add</b> — done! ✅</li>";
         } else if (kind === "android") {
-          stepsTitle.textContent = "📱 Android par install karein:";
+          stepsTitle.textContent = "📱 Install on Android:";
           stepsList.innerHTML =
-            "<li>Chrome mein yeh page <b>kholein</b></li>" +
-            "<li>Top-right <b>⋮ menu</b> dabayein</li>" +
-            "<li><b>Install app</b> / <b>Add to Home screen</b> chunein</li>" +
-            "<li><b>Install</b> par confirm karein ✅</li>";
+            "<li>Open this page in <b>Chrome</b></li>" +
+            "<li>Tap the <b>⋮ menu</b> at the top-right</li>" +
+            "<li>Choose <b>Install app</b> / <b>Add to Home screen</b></li>" +
+            "<li>Confirm by tapping <b>Install</b> ✅</li>";
         } else {
-          stepsTitle.textContent = "💻 Laptop par install karein:";
+          stepsTitle.textContent = "💻 Install on your laptop:";
           stepsList.innerHTML =
-            "<li>Chrome ya Edge mein yeh page <b>kholein</b></li>" +
-            "<li>Address bar mein <b>Install icon</b> ➜ click karein (ya ⋮ menu → <b>Install SEA AI</b>)</li>" +
-            "<li><b>Install</b> par confirm karein — desktop par app mil jayegi ✅</li>" +
-            "<li>Safari (Mac) mein: <b>File → Add to Dock</b> chunein</li>";
+            "<li>Open this page in <b>Chrome or Edge</b></li>" +
+            "<li>Click the <b>Install icon</b> ➜ in the address bar (or ⋮ menu → <b>Install SEA AI</b>)</li>" +
+            "<li>Confirm by tapping <b>Install</b> — the app will appear on your desktop ✅</li>" +
+            "<li>On Safari (Mac): choose <b>File → Add to Dock</b></li>";
         }
       }
 
@@ -193,9 +193,9 @@
           deferred.prompt();
           deferred.userChoice.then(function (r) {
             if (r.outcome === "accepted") {
-              statusEl.textContent = "🎉 Installing… device par SEA AI aa rahi hai!";
+              statusEl.textContent = "🎉 Installing… SEA AI is coming to your device!";
             } else {
-              statusEl.textContent = "Install cancel ho gaya — neeche steps se manually install kar sakte hain.";
+              statusEl.textContent = "Install cancelled — you can install manually using the steps below.";
               showSteps(isIOS ? "ios" : isAndroid ? "android" : "desktop");
             }
             deferred = null;
@@ -203,7 +203,7 @@
           return;
         }
         // No install prompt (iOS Safari / already installed / unsupported) → manual steps
-        statusEl.textContent = "👇 Neeche diye gaye steps follow karein:";
+        statusEl.textContent = "👇 Follow the steps below:";
         showSteps(isIOS ? "ios" : isAndroid ? "android" : "desktop");
         steps.scrollIntoView({ behavior: "smooth", block: "center" });
       });
@@ -213,7 +213,7 @@
         // Chrome fires beforeinstallprompt soon after load; give feedback if slow
         setTimeout(function () {
           if (!deferred && statusEl.textContent === "") {
-            statusEl.textContent = "Tip: agar button kaam na kare to ⋮ menu se 'Install app' chunein.";
+            statusEl.textContent = "Tip: if the button doesn't work, choose 'Install app' from the ⋮ menu.";
           }
         }, 2500);
       }
