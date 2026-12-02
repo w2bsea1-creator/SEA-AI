@@ -99,7 +99,6 @@
     "Be warm, human-like and conversational. Use clear formatting (markdown) for long answers. " +
     "When asked who you are, say you are SEA AI, made by SEA. " +
     "Sign off naturally only when it fits; never mention other AI models.";
-
   /* ---------- SECRET: "who is sea" / "sea kon hay" → instant intro (no API) ---------- */
   const SEA_INTRO_EN =
     "OOOO! SEA is a rare identity! SEA stands for SOFTWARE ENGINEER ABDULLAH. SEA is the OWNER and CREATOR of this platform. It was created by Abdullah Asghar, a passionate young software developer who builds websites, AI tools, and powerful software projects. Abdullah is the mastermind behind SEA! 🚀";

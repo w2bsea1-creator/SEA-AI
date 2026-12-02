@@ -3,6 +3,8 @@
 > **WELCOME TO SEA AI** — a futuristic, multi-color AI assistant you can ask *anything*.
 > Not just commands — general knowledge, code, writing, advice, math, life questions & more.
 
+**Live:** [seaai.vercel.app](https://seaai.vercel.app/)
+
 ![Powered by SEA](https://img.shields.io/badge/POWERED%20BY-SEA-22d3ee?style=for-the-badge&labelColor=05060f)
 
 ## ✨ Features
@@ -12,7 +14,7 @@
 - 📱 **Fully responsive** — mobile drawer sidebar + laptop wide layout
 - 🗣️ **Human-like voice welcome** — “WELCOME TO SEA AI” speaks on visit (Web Speech API)
 - 🤖 **Free AI backend** — answers every kind of question (no API key required)
-- 💬 **ChatGPT-style chat** — streaming replies, markdown + code blocks, copy & regenerate
+- 💬 **Modern chat UI** — streaming replies, markdown + code blocks, copy & regenerate
 - 🕘 **Chat history** — saved locally, new chat / delete / clear
 - 🎛️ **5 accent themes** — cyan, violet, pink, green, amber
 - ⬇️ **Footer** — `POWERED BY SEA` at the end of the page

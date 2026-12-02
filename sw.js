@@ -1,16 +1,16 @@
 /* SEA AI — Service Worker (offline shell + cache-first static assets) */
-const CACHE = "sea-ai-v3";
-const ASSETS = [
-  "./",
-  "./index.html",
-  "./download.html",
-  "./about.html",
-  "./styles.css",
-  "./app.js",
-  "./manifest.json",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-];
+  const CACHE = "sea-ai-v4";
+  const ASSETS = [
+    "./",
+    "./index.html",
+    "./download.html",
+    "./about.html",
+    "./styles.css",
+    "./app.js",
+    "./manifest.json",
+    "./icons/icon-192.png",
+    "./icons/icon-512.png",
+  ];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
