@@ -1,5 +1,5 @@
 /* SEA AI — Service Worker (offline shell + cache-first static assets) */
-  const CACHE = "sea-ai-v4";
+  const CACHE = "sea-ai-v5";
   const ASSETS = [
     "./",
     "./index.html",
@@ -8,6 +8,7 @@
     "./styles.css",
     "./app.js",
     "./manifest.json",
+    "./google9a42fe65a4794427.html",
     "./icons/icon-192.png",
     "./icons/icon-512.png",
   ];
