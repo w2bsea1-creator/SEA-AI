@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-12";
+  const SEA_BUILD = "20261205-13";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -394,7 +394,7 @@
       return `<div class="gen-card loading">
         <div class="gen-top"><span class="gen-badge">${MEDIA_IC.spark}${kindLabel}</span><span class="gen-live">LIVE</span></div>
         <div class="gen-stage">
-          <div class="gen-orb"></div>
+          <div class="gen-waves" aria-hidden="true"><span></span><span></span><span></span></div>
           <div class="gen-steps">${steps.map((s, i) => `<div class="gen-step" data-i="${i}">${s}</div>`).join("")}</div>
           <div class="gen-bar"><i></i></div>
         </div>

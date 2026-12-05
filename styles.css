@@ -1218,15 +1218,35 @@ h3 .ic{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--a1) 50%,transparent))}
 /* loading stage */
 .gen-stage{position:relative;padding:28px 18px;min-height:140px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
 .gen-stage.media{padding:0;min-height:0;background:#000;display:block;position:relative}
-.gen-orb{
-  width:64px;height:64px;border-radius:50%;
-  background:conic-gradient(from 0deg,var(--a1),var(--a3),var(--a4),var(--a1));
-  filter:blur(1px);animation:orbSpin 1.1s linear infinite;position:relative;
+
+/* Ocean wave loader (replaces spinning orb) */
+.gen-waves{
+  width:150px;height:52px;position:relative;overflow:hidden;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
 }
-.gen-orb::after{
-  content:"";position:absolute;inset:6px;border-radius:50%;background:#0a0c1a;
+.gen-waves span{
+  position:absolute;left:0;width:200%;height:18px;
+  background-repeat:repeat-x;background-position:0 50%;
+  animation:waveSlide linear infinite;
 }
-@keyframes orbSpin{to{transform:rotate(360deg)}}
+.gen-waves span:nth-child(1){
+  top:4px;opacity:.95;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='18' viewBox='0 0 80 18'%3E%3Cpath d='M0 9 Q10 2 20 9 T40 9 T60 9 T80 9' fill='none' stroke='%2322d3ee' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  animation-duration:2.4s;
+}
+.gen-waves span:nth-child(2){
+  top:17px;opacity:.75;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='18' viewBox='0 0 80 18'%3E%3Cpath d='M0 9 Q10 16 20 9 T40 9 T60 9 T80 9' fill='none' stroke='%23a855f7' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  animation-duration:3.1s;animation-direction:reverse;
+}
+.gen-waves span:nth-child(3){
+  top:30px;opacity:.65;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='18' viewBox='0 0 80 18'%3E%3Cpath d='M0 9 Q10 2 20 9 T40 9 T60 9 T80 9' fill='none' stroke='%23ec4899' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  animation-duration:3.8s;
+}
+@keyframes waveSlide{from{transform:translateX(0)}to{transform:translateX(-80px)}}
+@keyframes waveBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 .gen-steps{display:flex;flex-direction:column;gap:6px;align-items:center}
 .gen-step{
   font-size:13px;color:var(--muted);opacity:.35;letter-spacing:.4px;
@@ -1312,7 +1332,37 @@ h3 .ic{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--a1) 50%,transparent))}
   .gen-actions{padding:10px 12px 13px}
   .gen-btn{padding:9px 13px;font-size:12.5px}
   .gen-res{margin-left:0;width:100%;justify-content:flex-end}
-  .gen-orb{width:52px;height:52px}
+  .gen-waves{width:130px;height:46px}
 }
 
 .gen-res-sep{width:1px;height:18px;background:rgba(255,255,255,.15);align-self:center;margin:0 2px}
+
+
+/* ================= LOGO WAVE ANIMATION ================= */
+.logo-waves{transform-origin:center;}
+.logo-waves .lw{
+  stroke-dasharray:14 7;
+  animation:lwFlow 1.6s linear infinite, lwBob 2.8s ease-in-out infinite;
+}
+.logo-waves .lw-b{
+  animation-duration:2.1s, 3.4s;
+  animation-direction:reverse, alternate;
+  opacity:.55;
+}
+@keyframes lwFlow{to{stroke-dashoffset:-42}}
+@keyframes lwBob{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-2.5px)}
+}
+.lw-sun{
+  transform-origin:center;
+  animation:lwSun 3.2s ease-in-out infinite;
+  filter:drop-shadow(0 0 6px rgba(168,85,247,.65));
+}
+@keyframes lwSun{
+  0%,100%{transform:translateY(0) scale(1);opacity:1}
+  50%{transform:translateY(-3px) scale(1.06);opacity:.9}
+}
+.splash-logo .lw-sun{animation-duration:2.6s}
+.hero-logo .logo-waves .lw{animation-duration:1.4s, 2.5s}
+.topbar-brand .lw-sun{filter:drop-shadow(0 0 4px rgba(34,211,238,.7))}
