@@ -118,24 +118,24 @@
       </div>
       <h1>Download <span>SEA AI</span></h1>
       <p class="sub" id="subLine">Install SEA AI on your device — works on mobile and laptop. Fast, offline-ready, always with you.</p>
-      <div class="device-chip" id="deviceChip">📱 Detecting device…</div>
-      <button class="dl-main" id="dlBtn">⬇️ &nbsp;Download SEA AI</button>
+      <div class="device-chip" id="deviceChip">Detecting device…</div>
+      <button class="dl-main" id="dlBtn"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>&nbsp;Download SEA AI</button>
       <div id="status"></div>
       <div class="steps" id="steps">
         <h3 id="stepsTitle">Manual install steps</h3>
         <ol id="stepsList"></ol>
       </div>
       <div class="features">
-        <div class="feat"><span class="ico">⚡</span>Ultra fast replies</div>
-        <div class="feat"><span class="ico">🎨</span>Futuristic design</div>
-        <div class="feat"><span class="ico">🌐</span>Works offline</div>
+        <div class="feat"><span class="ico"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>Ultra fast replies</div>
+        <div class="feat"><span class="ico"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.6-1.4-.4-.4-.6-.9-.6-1.4 0-1.1.9-2 2-2h2.4A4.8 4.8 0 0 0 22 10.4C22 5.8 17.5 2 12 2z"/></svg></span>Futuristic design</div>
+        <div class="feat"><span class="ico"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>Works offline</div>
       </div>
     </div>
   </div>
   <div class="foot">
     <div class="powered">POWERED BY <span>SEA</span></div>
     <div class="know">If you want to know information of SEA, <a href="about.html">click here</a></div>
-    <a class="back" href="./">← Back to chat</a>
+    <a class="back" href="./"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg><span>Back to chat</span></a>
   </div>
 
   <script>
@@ -156,10 +156,10 @@
       var stepsList = document.getElementById("stepsList");
 
       if (isMobile) {
-        chip.textContent = "📱 Mobile detected — app will install on your phone";
+        chip.textContent = "Mobile detected — app will install on your phone";
         sub.textContent = "Install on your phone — the SEA AI icon will appear on your home screen and open in one tap.";
       } else {
-        chip.textContent = "💻 Laptop detected — app will install on your computer";
+        chip.textContent = "Laptop detected — app will install on your computer";
         sub.textContent = "Install on your laptop — the SEA AI app will appear on your desktop and open from the Start menu / Dock.";
       }
 
@@ -167,31 +167,31 @@
       window.addEventListener("beforeinstallprompt", function (e) {
         e.preventDefault();
         deferred = e;
-        statusEl.textContent = "✅ Ready to install!";
+        statusEl.textContent = "Ready to install!";
       });
       window.addEventListener("appinstalled", function () {
-        statusEl.textContent = "🎉 SEA AI installed successfully! Open it from your device.";
-        btn.textContent = "✅ Installed — Open App";
+        statusEl.textContent = "SEA AI installed successfully! Open it from your device.";
+        btn.textContent = "Installed — Open App";
       });
 
       function showSteps(kind) {
         steps.classList.add("show");
         if (kind === "ios") {
-          stepsTitle.textContent = "📱 Install on iPhone / iPad:";
+          stepsTitle.textContent = "Install on iPhone / iPad:";
           stepsList.innerHTML =
             "<li>Open this page in <b>Safari</b> (as you are now)</li>" +
             "<li>Tap the <b>Share</b> button below ⬆️</li>" +
             "<li>Choose <b>Add to Home Screen</b></li>" +
             "<li>Tap <b>Add</b> — done! ✅</li>";
         } else if (kind === "android") {
-          stepsTitle.textContent = "📱 Install on Android:";
+          stepsTitle.textContent = "Install on Android:";
           stepsList.innerHTML =
             "<li>Open this page in <b>Chrome</b></li>" +
             "<li>Tap the <b>⋮ menu</b> at the top-right</li>" +
             "<li>Choose <b>Install app</b> / <b>Add to Home screen</b></li>" +
             "<li>Confirm by tapping <b>Install</b> ✅</li>";
         } else {
-          stepsTitle.textContent = "💻 Install on your laptop:";
+          stepsTitle.textContent = "Install on your laptop:";
           stepsList.innerHTML =
             "<li>Open this page in <b>Chrome or Edge</b></li>" +
             "<li>Click the <b>Install icon</b> ➜ in the address bar (or ⋮ menu → <b>Install SEA AI</b>)</li>" +
@@ -205,7 +205,7 @@
           deferred.prompt();
           deferred.userChoice.then(function (r) {
             if (r.outcome === "accepted") {
-              statusEl.textContent = "🎉 Installing… SEA AI is coming to your device!";
+              statusEl.textContent = "Installing… SEA AI is coming to your device!";
             } else {
               statusEl.textContent = "Install cancelled — you can install manually using the steps below.";
               showSteps(isIOS ? "ios" : isAndroid ? "android" : "desktop");
@@ -215,7 +215,7 @@
           return;
         }
         // No install prompt (iOS Safari / already installed / unsupported) → manual steps
-        statusEl.textContent = "👇 Follow the steps below:";
+        statusEl.textContent = "Follow the steps below:";
         showSteps(isIOS ? "ios" : isAndroid ? "android" : "desktop");
         steps.scrollIntoView({ behavior: "smooth", block: "center" });
       });

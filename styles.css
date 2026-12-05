@@ -951,3 +951,237 @@ body::after{
 }
 #messages{position:relative;z-index:1}
 @keyframes ripple{to{transform:scale(1);opacity:0}}
+
+/* ================= V2 VISIBLE RESTYLE — PREMIUM ICONS + NEW LOOK ================= */
+
+/* ---------- Icon alignment everywhere ---------- */
+.ic{display:inline-block;vertical-align:-3px;flex-shrink:0}
+.side-tool{display:flex;align-items:center;justify-content:center;gap:8px}
+.side-tool .ic{width:16px;height:16px}
+.side-tool:nth-child(1) .ic{color:#22d3ee}
+.side-tool:nth-child(2) .ic{color:#a855f7}
+.side-tool:nth-child(3) .ic{color:#ec4899}
+.side-tool:nth-child(4) .ic{color:#f59e0b}
+.side-tool.dl-tool .ic{color:#fff;width:17px;height:17px}
+.side-tool span{position:relative;z-index:1}
+.chip{display:inline-flex;align-items:center;gap:9px;justify-content:flex-start;text-align:left}
+.chip .ic{width:16px;height:16px;color:var(--a1)}
+.chip.imagine .ic{color:#e879f9}
+.mini-btn{display:inline-flex;align-items:center;gap:6px}
+.mini-btn .ic{width:13px;height:13px}
+#exportMenu button .ic{width:15px;height:15px;color:var(--a1)}
+h3{display:flex;align-items:center;gap:10px}
+h3 .ic{width:19px;height:19px;color:var(--a1)}
+.cmdk-item .k-ico{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.06);border:1px solid var(--border);font-size:unset}
+.cmdk-item .k-ico .ic{width:15px;height:15px;color:var(--a1)}
+#attachChip{display:inline-flex;align-items:center;gap:7px}
+#attachChip .ic{width:14px;height:14px;color:var(--a1)}
+.msg-actions .mini-btn .ic{color:var(--a1)}
+.regen .ic{color:#a855f7}
+.htxt{display:flex;align-items:center;gap:8px;min-width:0}
+.htxt .ic{width:14px;height:14px;color:var(--a1);opacity:.9}
+.img-caption{display:flex;align-items:center;gap:8px}
+.img-caption .ic{color:#f472b6}
+.img-loading .ic{color:#fbbf24}
+.src-chip{display:inline-flex;align-items:center;gap:6px}
+.src-chip .ic{width:13px;height:13px}
+.back{display:inline-flex;align-items:center;gap:7px}
+.dl-main{display:inline-flex;align-items:center;justify-content:center;gap:10px}
+.badge{display:inline-flex;align-items:center;gap:8px}
+.badge .ic{color:#fbbf24}
+.section-title{display:flex;align-items:center;gap:10px}
+.section-title .ic{color:var(--a1)}
+.crown .main{display:flex;align-items:center;justify-content:center;gap:10px}
+.crown .main .ic{color:#fbbf24}
+.hero h1{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.hero h1 .ic{color:#fb923c;filter:drop-shadow(0 0 12px rgba(251,146,60,.6))}
+.nav a{display:inline-flex;align-items:center;gap:6px}
+.nav a .ic{width:14px;height:14px}
+.feat .ico{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:15px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);margin:0 auto 12px;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.feat .ico .ic{width:24px;height:24px;color:#a5f3fc}
+.device-chip .ic{width:14px;height:14px}
+
+/* ---------- Sidebar: solid premium panel ---------- */
+#sidebar{
+  background:linear-gradient(180deg,rgba(9,11,24,.97),rgba(5,6,15,.99));
+  border-right:1px solid rgba(255,255,255,.09);
+}
+.side-head{background:linear-gradient(180deg,color-mix(in srgb,var(--a3) 10%,transparent),transparent);border-bottom:1px solid rgba(255,255,255,.08)}
+.brand-name{font-size:23px;letter-spacing:2px}
+.new-chat{
+  background:linear-gradient(120deg,var(--a1),var(--a3) 60%,var(--a4));
+  color:#041018;border:none;font-weight:800;letter-spacing:.3px;
+  box-shadow:0 8px 24px color-mix(in srgb,var(--a3) 40%,transparent);
+}
+.new-chat:hover{filter:brightness(1.1);box-shadow:0 12px 30px color-mix(in srgb,var(--a3) 55%,transparent)}
+.hist-item{border-radius:12px;padding:12px 13px;font-size:13.5px}
+.hist-item.active{
+  background:linear-gradient(90deg,color-mix(in srgb,var(--a1) 20%,transparent),color-mix(in srgb,var(--a3) 12%,transparent));
+  border:1px solid color-mix(in srgb,var(--a1) 40%,transparent);
+  color:var(--text);font-weight:600;
+  box-shadow:0 4px 18px color-mix(in srgb,var(--a1) 15%,transparent);
+}
+.hist-item:hover{transform:translateX(3px)}
+.side-tools{gap:8px}
+.side-tool{
+  padding:12px 10px;border-radius:13px;font-size:12.5px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+}
+.side-tool:hover{background:rgba(255,255,255,.1);transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.powered-side{letter-spacing:3px;font-size:10.5px;opacity:.95}
+
+/* ---------- Topbar: floating glass bar ---------- */
+#topbar{
+  margin:10px 12px 0;
+  border-radius:18px;
+  border:1px solid rgba(255,255,255,.12);
+  background:rgba(10,12,26,.72);
+  backdrop-filter:blur(22px) saturate(1.5);
+  -webkit-backdrop-filter:blur(22px) saturate(1.5);
+  box-shadow:0 12px 34px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.07);
+  padding:10px 14px;
+}
+#topbar::after{border-radius:0 0 18px 18px;left:14px;right:14px;bottom:0}
+.model-pill{
+  border:1px solid transparent;
+  background:
+    linear-gradient(rgba(14,17,34,.9),rgba(14,17,34,.9)) padding-box,
+    linear-gradient(120deg,var(--a1),var(--a3),var(--a4)) border-box;
+  box-shadow:0 0 18px color-mix(in srgb,var(--a1) 18%,transparent);
+}
+.icon-btn{border-radius:13px;background:rgba(255,255,255,.055)}
+.icon-btn:hover{background:rgba(255,255,255,.11);transform:translateY(-2px)}
+
+/* ---------- Chat + bubbles: new shapes ---------- */
+#chat{padding-top:20px}
+.msg{gap:14px}
+.avatar{
+  border-radius:50%;
+  box-shadow:0 0 0 2px rgba(255,255,255,.1), 0 6px 18px rgba(0,0,0,.35);
+}
+.msg.ai .avatar{background:conic-gradient(from 210deg,var(--a1),var(--a3),var(--a4),var(--a1));color:#041018;font-weight:900}
+.msg.ai .avatar::after{display:none}
+.msg.user .avatar{background:linear-gradient(140deg,rgba(255,255,255,.16),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.2)}
+.msg-role{font-size:11px;letter-spacing:2px}
+.msg.ai .bubble{
+  background:linear-gradient(165deg,rgba(255,255,255,.07),rgba(255,255,255,.025));
+  border:1px solid rgba(255,255,255,.13);
+  border-left:3px solid transparent;
+  border-image:linear-gradient(180deg,var(--a1),var(--a3),var(--a4)) 1;
+  border-image-slice:1;
+  border-radius:4px 18px 18px 18px;
+  padding:14px 17px;
+}
+.msg.ai:hover .bubble{transform:translateY(-2px);box-shadow:0 16px 40px rgba(0,0,0,.4),0 0 30px color-mix(in srgb,var(--a1) 14%,transparent)}
+.msg.user .bubble{
+  background:linear-gradient(135deg,var(--a3),var(--a4));
+  border:none;color:#fff;font-weight:500;
+  border-radius:18px 4px 18px 18px;
+  padding:13px 17px;
+  box-shadow:0 10px 28px color-mix(in srgb,var(--a3) 35%,transparent);
+}
+.msg.user .bubble strong{color:#fff}
+.msg.user .bubble a{color:#fff;text-decoration:underline}
+.msg.user .bubble code{background:rgba(0,0,0,.3);color:#fff}
+.msg.user:hover .bubble{transform:translateY(-2px)}
+.msg-actions{margin-top:2px}
+.mini-btn{border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#c7d2fe}
+
+/* ---------- Composer: big, round, always-gradient ---------- */
+#composerWrap{padding-top:14px}
+#composer{
+  border-radius:30px;
+  padding:12px 12px 12px 24px;
+  border:2px solid transparent;
+  background:
+    linear-gradient(rgba(13,16,32,.95),rgba(13,16,32,.95)) padding-box,
+    linear-gradient(120deg,var(--a1),var(--a3),var(--a4),var(--a1)) border-box;
+  background-size:100% 100%,300% 100%;
+  box-shadow:0 18px 44px rgba(0,0,0,.45), 0 0 30px color-mix(in srgb,var(--a3) 14%,transparent);
+}
+#composer:focus-within{animation:borderFlow 3s linear infinite;box-shadow:0 18px 44px rgba(0,0,0,.45),0 0 40px color-mix(in srgb,var(--a1) 25%,transparent)}
+#input{font-size:16px}
+#sendBtn{
+  width:50px;height:50px;min-width:50px;border-radius:50%;
+  background:linear-gradient(135deg,var(--a1),var(--a3) 60%,var(--a4));
+  box-shadow:0 8px 24px color-mix(in srgb,var(--a3) 50%,transparent),0 0 0 0 color-mix(in srgb,var(--a1) 40%,transparent);
+  animation:sendPulse 2.8s ease-in-out infinite;
+}
+@keyframes sendPulse{0%,100%{box-shadow:0 8px 24px color-mix(in srgb,var(--a3) 50%,transparent)}50%{box-shadow:0 8px 28px color-mix(in srgb,var(--a3) 60%,transparent),0 0 0 8px color-mix(in srgb,var(--a1) 12%,transparent)}}
+.composer-btn{border-radius:50%;width:46px;height:46px;min-width:46px}
+.composer-btn:hover{transform:translateY(-2px);background:rgba(255,255,255,.1)}
+
+/* ---------- Hero: glass card + grid chips ---------- */
+#emptyState{
+  background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:28px;
+  padding:42px 36px 38px;
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+  box-shadow:0 30px 70px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.09);
+  margin-top:4vh;
+}
+.hero-title{letter-spacing:4px;font-size:clamp(28px,5vw,46px)}
+.hero-sub{font-size:15.5px}
+.chips{
+  display:grid;grid-template-columns:1fr 1fr;gap:11px;
+  max-width:640px;width:100%;margin-top:16px;
+}
+.chip{
+  padding:14px 17px;border-radius:16px;font-size:13.5px;font-weight:600;
+  background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.13);
+  backdrop-filter:blur(8px);
+}
+.chip:hover{transform:translateY(-3px);background:color-mix(in srgb,var(--a1) 14%,transparent);border-color:color-mix(in srgb,var(--a1) 55%,transparent);box-shadow:0 12px 28px color-mix(in srgb,var(--a1) 25%,transparent)}
+.chip.imagine{grid-column:1/-1;background:linear-gradient(120deg,color-mix(in srgb,var(--a3) 22%,transparent),color-mix(in srgb,var(--a4) 16%,transparent));border-color:color-mix(in srgb,var(--a3) 45%,transparent);justify-content:center}
+.chip.imagine .ic{color:#f0abfc}
+
+/* ---------- Footer with side lines ---------- */
+#pageFooter{
+  position:relative;font-size:12.5px;letter-spacing:5.5px;padding:18px 0 16px;margin-top:10px;
+}
+#pageFooter::before,#pageFooter::after{
+  content:"";position:absolute;top:50%;width:calc(50% - 150px);height:1px;
+}
+#pageFooter::before{left:0;background:linear-gradient(90deg,transparent,var(--a1))}
+#pageFooter::after{right:0;background:linear-gradient(270deg,transparent,var(--a4))}
+
+/* ---------- Splash tweaks ---------- */
+.enter-btn{padding:16px 60px;font-size:18px;letter-spacing:4px}
+
+/* ---------- Modals: glass cards ---------- */
+.modal-card{
+  background:linear-gradient(160deg,rgba(16,19,38,.97),rgba(8,10,22,.98));
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:24px;
+  box-shadow:0 40px 90px rgba(0,0,0,.6), 0 0 50px color-mix(in srgb,var(--a3) 12%,transparent);
+  backdrop-filter:blur(24px);
+}
+h3 .ic{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--a1) 50%,transparent))}
+
+/* ---------- Toast: glass pill ---------- */
+#toast{
+  background:rgba(14,17,34,.95);border:1px solid rgba(255,255,255,.16);
+  border-radius:999px;padding:13px 24px;font-weight:700;letter-spacing:.3px;
+  backdrop-filter:blur(16px);box-shadow:0 16px 40px rgba(0,0,0,.5);
+}
+
+/* ---------- Responsive follow-ups ---------- */
+@media (max-width:900px){
+  #topbar{margin:8px 8px 0;border-radius:16px;padding:9px 10px}
+  #emptyState{padding:30px 18px 26px;border-radius:22px}
+  .chips{grid-template-columns:1fr}
+  .chip{padding:13px 15px}
+  .msg.ai .bubble{border-radius:4px 16px 16px 16px;padding:12px 14px}
+  .msg.user .bubble{border-radius:16px 4px 16px 16px;padding:11px 14px}
+  #composer{border-radius:24px;padding:10px 10px 10px 18px}
+  #sendBtn{width:46px;height:46px;min-width:46px}
+  .composer-btn{width:44px;height:44px;min-width:44px}
+  #pageFooter::before,#pageFooter::after{display:none}
+  .feat .ico{width:46px;height:46px}
+}
+@media (max-width:420px){
+  .hero-title{letter-spacing:2px}
+  .chips{gap:9px}
+}

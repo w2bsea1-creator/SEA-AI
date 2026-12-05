@@ -277,7 +277,7 @@
     chats.forEach((c) => {
       const el = document.createElement("div");
       el.className = "hist-item" + (c.id === activeId ? " active" : "");
-      el.innerHTML = `<span class="htxt">💬 ${escapeHtml(c.title)}</span>
+      el.innerHTML = `<span class="htxt"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ${escapeHtml(c.title)}</span>
         <button class="del" title="Delete" aria-label="Delete chat">✕</button>`;
       el.addEventListener("click", (e) => {
         if (e.target.classList.contains("del")) {
@@ -313,8 +313,8 @@
         <div class="msg-role">${name}${time ? `<span class="msg-time">${time}</span>` : ""}</div>
         <div class="bubble"></div>
         <div class="msg-actions">
-          <button class="mini-btn copy">⧉ Copy</button>
-          ${m.role !== "user" ? '<button class="mini-btn regen">↻ Regenerate</button>' : ""}
+          <button class="mini-btn copy"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="lbl">Copy</span></button>
+          ${m.role !== "user" ? '<button class="mini-btn regen"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span class="lbl">Regenerate</span></button>' : ""}
         </div>
       </div>`;
     const bubble = wrap.querySelector(".bubble");
@@ -328,11 +328,11 @@
       const shown = m.display || m.content;
       let html = mdRender(shown);
       if (m.file) {
-        html = `<div class="src-row"><span class="src-chip" style="border-color:rgba(168,85,247,.45);background:rgba(168,85,247,.14);color:#d8b4fe">📄 ${escapeHtml(m.file)}</span></div>` + html;
+        html = `<div class="src-row"><span class="src-chip" style="border-color:rgba(168,85,247,.45);background:rgba(168,85,247,.14);color:#d8b4fe">${escapeHtml(m.file)}</span></div>` + html;
       }
       if (m.sources && m.sources.length) {
         html += '<div class="src-row">' + m.sources.slice(0, 4).map((s) =>
-          `<a class="src-chip" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer">🌐 ${escapeHtml(s.title)}</a>`
+          `<a class="src-chip" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> ${escapeHtml(s.title)}</a>`
         ).join("") + "</div>";
       }
       bubble.innerHTML = html;
@@ -342,8 +342,8 @@
       try {
         const txt = m.type === "image" ? (m.imageUrl || m.prompt || "") : (m.content || "");
         await navigator.clipboard.writeText(txt);
-        e.target.textContent = "✓ Copied";
-        setTimeout(() => (e.target.textContent = "⧉ Copy"), 1400);
+        const _lbl = e.currentTarget.querySelector(".lbl");
+        if (_lbl) { _lbl.textContent = "Copied!"; setTimeout(() => (_lbl.textContent = "Copy"), 1400); }
       } catch (_) {}
     });
     const regen = wrap.querySelector(".regen");
@@ -369,14 +369,14 @@
   function renderImageMsg(m) {
     if (m.imageLoading) {
       return `<div class="img-loading"><span class="spark"></span> Painting your imagination…</div>
-        <div class="img-caption">🎨 ${escapeHtml(m.prompt || "image")}</div>`;
+        <div class="img-caption"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.6-1.4-.4-.4-.6-.9-.6-1.4 0-1.1.9-2 2-2h2.4A4.8 4.8 0 0 0 22 10.4C22 5.8 17.5 2 12 2z"/></svg> ${escapeHtml(m.prompt || "image")}</div>`;
     }
     if (m.imageError) {
-      return `<div class="img-loading">⚠️ Image failed — try again with /imagine</div>
-        <div class="img-caption">🎨 ${escapeHtml(m.prompt || "image")}</div>`;
+      return `<div class="img-loading"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg> Image failed — try again with /imagine</div>
+        <div class="img-caption"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.6-1.4-.4-.4-.6-.9-.6-1.4 0-1.1.9-2 2-2h2.4A4.8 4.8 0 0 0 22 10.4C22 5.8 17.5 2 12 2z"/></svg> ${escapeHtml(m.prompt || "image")}</div>`;
     }
     return `<div class="img-wrap"><img src="${escapeHtml(m.imageUrl)}" alt="${escapeHtml(m.prompt || "generated image")}" loading="lazy"></div>
-      <div class="img-caption">🎨 ${escapeHtml(m.prompt || "")} · <a href="${escapeHtml(m.imageUrl)}" target="_blank" rel="noopener">open full size</a></div>`;
+      <div class="img-caption"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.6-1.4-.4-.4-.6-.9-.6-1.4 0-1.1.9-2 2-2h2.4A4.8 4.8 0 0 0 22 10.4C22 5.8 17.5 2 12 2z"/></svg> ${escapeHtml(m.prompt || "")} · <a href="${escapeHtml(m.imageUrl)}" target="_blank" rel="noopener">open full size</a></div>`;
   }
 
   function openViewer(src) {
@@ -509,7 +509,7 @@
     ttsBtn.querySelector(".ic-vol-off").style.display = on ? "none" : "block";
     if (!on && "speechSynthesis" in window) window.speechSynthesis.cancel();
     save();
-    toast(on ? "🔊 AI voice ON — replies will be spoken" : "🔇 AI voice OFF", on ? "ok" : "");
+    toast(on ? "AI voice ON — replies will be spoken" : "AI voice OFF", on ? "ok" : "");
   }
 
   /* ---------- Voice input (mic → text) ---------- */
@@ -533,7 +533,7 @@
       listening = true;
       micBtn.classList.add("listening");
       baseText = callActive ? "" : (input.value ? input.value.replace(/\s*$/, "") + " " : "");
-      if (!callActive) toast("🎙️ Listening… speak now", "ok");
+      if (!callActive) toast("Listening… speak now", "ok");
     };
     recognition.onresult = (e) => {
       let interim = "", final = "";
@@ -544,13 +544,13 @@
       }
       if (callActive) {
         const heard = (final || interim).trim();
-        if (heard) callTranscript.textContent = "🎙️ " + heard;
+        if (heard) callTranscript.textContent = heard;
         if (final.trim() && !callAwaiting && !streaming) {
           // user finished speaking → send to AI
           callAwaiting = true;
           callSetStatus("Thinking…");
           callOverlay.classList.remove("listening");
-          callTranscript.textContent = "🧑 " + final.trim();
+          callTranscript.textContent = final.trim();
           try { recognition.stop(); } catch (_) {}
           sendMessage(final.trim());
         }
@@ -621,7 +621,7 @@
     webBtn.setAttribute("aria-pressed", String(on));
     webBtn.title = "Live web search: " + (on ? "ON" : "OFF");
     save();
-    toast(on ? "🌐 Live web search ON — fresh answers with sources" : "🌐 Live web search OFF", on ? "ok" : "");
+    toast(on ? "Live web search ON — fresh answers with sources" : "Live web search OFF", on ? "ok" : "");
   }
 
   /* ================= FILE ATTACHMENT ================= */
@@ -675,7 +675,7 @@
     attachName.textContent = name;
     attachMeta.textContent = `· ${Math.max(1, Math.round(text.length / 1000))}k chars`;
     attachBar.classList.remove("hidden");
-    toast(`📄 Attached: ${name}`, "ok");
+    toast(`Attached: ${name}`, "ok");
   }
 
   async function extractDocxText(buf) {
@@ -801,7 +801,7 @@
     callSetStatus("Listening…");
     // small delay so overlay paints first
     setTimeout(() => callListen(), 600);
-    toast("📞 Call started — speak naturally", "ok");
+    toast("Call started — speak naturally", "ok");
   }
 
   function endCall() {
@@ -813,7 +813,7 @@
     callOverlay.setAttribute("aria-hidden", "true");
     callOverlay.classList.remove("listening");
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    toast(`📞 Call ended · ${callTimer.textContent}`, "");
+    toast(`Call ended · ${callTimer.textContent}`, "");
   }
 
   function callListen() {
@@ -868,7 +868,7 @@
         autoGrow();
         closeModal(promptModal);
         input.focus();
-        toast("📋 Prompt inserted", "ok");
+        toast("Prompt inserted", "ok");
       });
       el.querySelector(".p-del").addEventListener("click", () => {
         const l = getPrompts(); l.splice(i, 1); setPrompts(l); renderPrompts();
@@ -917,12 +917,12 @@
     js: `// Write JS and hit Run — console.log appears below
 const colors = ["cyan", "violet", "pink"];
 colors.forEach((c, i) => console.log(\`Wave \${i + 1}: \${c}\`));
-console.log("🌊 POWERED BY SEA");`,
+console.log("POWERED BY SEA");`,
     python: `# Python in the browser (via Pyodide when available)
 names = ["sea", "wave", "ai"]
 for i, n in enumerate(names):
     print(f"{i+1}. {n.title()}")
-print("🌊 POWERED BY SEA")`,
+print("POWERED BY SEA")`,
     html: `<!DOCTYPE html>
 <html>
 <head><style>
@@ -946,8 +946,8 @@ print("🌊 POWERED BY SEA")`,
       const logs = [];
       const fakeConsole = {
         log: (...a) => logs.push(a.map(fmtArg).join(" ")),
-        error: (...a) => logs.push("❌ " + a.map(fmtArg).join(" ")),
-        warn: (...a) => logs.push("⚠️ " + a.map(fmtArg).join(" ")),
+        error: (...a) => logs.push("error: " + a.map(fmtArg).join(" ")),
+        warn: (...a) => logs.push("warn: " + a.map(fmtArg).join(" ")),
         info: (...a) => logs.push(a.map(fmtArg).join(" ")),
       };
       try {
@@ -955,10 +955,10 @@ print("🌊 POWERED BY SEA")`,
         const ret = fn(fakeConsole);
         if (ret && typeof ret.then === "function") {
           logs.push("…(async)");
-          ret.then((v) => { if (v !== undefined) logs.push("→ " + fmtArg(v)); flush(); }).catch((e) => { logs.push("❌ " + e.message); flush(); });
+          ret.then((v) => { if (v !== undefined) logs.push("→ " + fmtArg(v)); flush(); }).catch((e) => { logs.push("error: " + e.message); flush(); });
         } else if (ret !== undefined) logs.push("→ " + fmtArg(ret));
       } catch (e) {
-        logs.push("❌ " + e.message);
+        logs.push("error: " + e.message);
       }
       flush();
       function flush() { codeOut.innerHTML = escapeHtml(logs.join("\n") || "(no output)"); }
@@ -973,7 +973,7 @@ print("🌊 POWERED BY SEA")`,
     }
 
     if (lang === "python") {
-      codeOut.textContent = "🐍 Loading Python runtime (first run downloads ~10MB)…";
+      codeOut.textContent = "Loading Python runtime (first run downloads ~10MB)…";
       try {
         if (!window.loadPyodide) {
           await loadScript("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js");
@@ -1010,31 +1010,31 @@ print("🌊 POWERED BY SEA")`,
   function buildCmdkItems(filter = "") {
     const f = filter.toLowerCase().trim();
     const actions = [
-      { ico: "➕", label: "New chat", hint: "Ctrl+Shift+N", run: () => newChat() },
-      { ico: "🌐", label: webOn ? "Turn OFF live web search" : "Turn ON live web search", hint: "Ctrl+Shift+W", run: () => setWeb(!webOn) },
-      { ico: "🔊", label: ttsOn ? "Turn OFF AI voice" : "Turn ON AI voice", hint: "Ctrl+Shift+V", run: () => setTts(!ttsOn) },
-      { ico: "📞", label: "Start voice call", hint: "", run: () => startCall() },
-      { ico: "📊", label: "Open usage dashboard", hint: "", run: () => { renderDashboard(); openModal(dashModal); } },
-      { ico: "📚", label: "Open prompt library", hint: "", run: () => { renderPrompts(); openModal(promptModal); } },
-      { ico: "💻", label: "Open code canvas", hint: "", run: () => openModal(codeModal) },
-      { ico: "⬇️", label: "Download SEA AI app", hint: "", run: () => { location.href = "download.html"; } },
-      { ico: "🖼️", label: "Generate image (/imagine …)", hint: "", run: () => { input.value = "/imagine "; input.focus(); autoGrow(); } },
-      { ico: "🗑️", label: "Clear current chat", hint: "", run: () => clearBtn.click() },
-      { ico: "⬇️", label: "Export chat as Markdown", hint: "", run: () => exportChat("md") },
-      { ico: "⬇️", label: "Export chat as Text", hint: "", run: () => exportChat("txt") },
-      { ico: "⬇️", label: "Export chat as JSON", hint: "", run: () => exportChat("json") },
-      { ico: "🎨", label: "Replay welcome voice", hint: "", run: () => speakWelcome() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', label: "New chat", hint: "Ctrl+Shift+N", run: () => newChat() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>', label: webOn ? "Turn OFF live web search" : "Turn ON live web search", hint: "Ctrl+Shift+W", run: () => setWeb(!webOn) },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>', label: ttsOn ? "Turn OFF AI voice" : "Turn ON AI voice", hint: "Ctrl+Shift+V", run: () => setTts(!ttsOn) },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>', label: "Start voice call", hint: "", run: () => startCall() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg>', label: "Open usage dashboard", hint: "", run: () => { renderDashboard(); openModal(dashModal); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>', label: "Open prompt library", hint: "", run: () => { renderPrompts(); openModal(promptModal); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>', label: "Open code canvas", hint: "", run: () => openModal(codeModal) },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>', label: "Download SEA AI app", hint: "", run: () => { location.href = "download.html"; } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>', label: "Generate image (/imagine …)", hint: "", run: () => { input.value = "/imagine "; input.focus(); autoGrow(); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>', label: "Clear current chat", hint: "", run: () => clearBtn.click() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>', label: "Export chat as Markdown", hint: "", run: () => exportChat("md") },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>', label: "Export chat as Text", hint: "", run: () => exportChat("txt") },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1"/><path d="M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"/></svg>', label: "Export chat as JSON", hint: "", run: () => exportChat("json") },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>', label: "Replay welcome voice", hint: "", run: () => speakWelcome() },
       ...Object.keys(PERSONAS).map((k) => ({
-        ico: personaSelect.querySelector(`option[value="${k}"]`)?.textContent.split(" ")[0] || "🌊",
-        label: "Persona: " + personaSelect.querySelector(`option[value="${k}"]`)?.textContent.replace(/^\S+\s/, ""),
+        ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8c3-4 6 4 10 0s7-4 10 0"/><path d="M2 14c3-4 6 4 10 0s7-4 10 0"/><path d="M2 20c3-4 6 4 10 0s7-4 10 0" opacity=".55"/></svg>',
+        label: "Persona: " + (personaSelect.querySelector(`option[value="${k}"]`)?.textContent || k),
         hint: "persona",
         run: () => { personaSelect.value = k; save(); toast("Persona → " + personaSelect.options[personaSelect.selectedIndex].text, "ok"); },
       })),
       ...modelSelect.querySelectorAll("option").length ? Array.from(modelSelect.querySelectorAll("option")).map((o) => ({
-        ico: "🧠", label: "Model: " + o.text, hint: "model",
+        ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08A2.5 2.5 0 0 1 4 13.5a2.5 2.5 0 0 1 .96-4.86A2.5 2.5 0 0 1 7 4.5 2.5 2.5 0 0 1 9.5 2z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08A2.5 2.5 0 0 0 20 13.5a2.5 2.5 0 0 0-.96-4.86A2.5 2.5 0 0 0 17 4.5 2.5 2.5 0 0 0 14.5 2z"/></svg>', label: "Model: " + o.text, hint: "model",
         run: () => { modelSelect.value = o.value; save(); toast("Model → " + o.text, "ok"); },
       })) : [],
-      ...chats.map((c) => ({ ico: "💬", label: c.title, hint: "chat", run: () => { activeId = c.id; renderHistory(); renderMessages(); } })),
+      ...chats.map((c) => ({ ico: '<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>', label: c.title, hint: "chat", run: () => { activeId = c.id; renderHistory(); renderMessages(); } })),
     ];
     cmdkItems = f ? actions.filter((a) => a.label.toLowerCase().includes(f)) : actions;
     cmdkSel = 0;
@@ -1351,7 +1351,7 @@ print("🌊 POWERED BY SEA")`,
       if (now - lastPaint < 90) return;
       lastPaint = now;
       const thinkHtml = !full && think
-        ? `<span class="think-bubble">💭 ${escapeHtml(think.slice(-260))}</span>`
+        ? `<span class="think-bubble">${escapeHtml(think.slice(-260))}</span>`
         : "";
       bubble.innerHTML = thinkHtml + mdRender(full) + '<span class="typing"><i></i><i></i><i></i></span>';
       scrollBottom();
@@ -1382,7 +1382,7 @@ print("🌊 POWERED BY SEA")`,
       // LIVE WEB SEARCH
       let webSources = [];
       if (webOn) {
-        bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> 🌐 Searching the web…';
+        bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> <svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> Searching the web…';
         try { webSources = await webSearch(text); } catch (_) {}
       }
 
@@ -1418,7 +1418,7 @@ print("🌊 POWERED BY SEA")`,
       input.focus();
       // speak the reply if voice mode is on
       if (ttsOn && pending.content && !pending.content.startsWith("⚠️")) {
-        if (callActive) { callSetStatus("Speaking…"); callOverlay.classList.remove("listening"); callTranscript.textContent = "🤖 " + pending.content.slice(0, 160); }
+        if (callActive) { callSetStatus("Speaking…"); callOverlay.classList.remove("listening"); callTranscript.textContent = "SEA AI: " + pending.content.slice(0, 160); }
         speakIfOn(pending.content, () => { if (callActive) callRestartListen(); });
       } else if (callActive) {
         callRestartListen();
@@ -1534,7 +1534,7 @@ print("🌊 POWERED BY SEA")`,
     setPrompts(list.slice(0, 60));
     promptInput.value = "";
     renderPrompts();
-    toast("📚 Prompt saved", "ok");
+    toast("Prompt saved", "ok");
   });
   promptInput.addEventListener("keydown", (e) => { if (e.key === "Enter") promptSaveBtn.click(); });
 
@@ -1565,7 +1565,7 @@ print("🌊 POWERED BY SEA")`,
       content = `# SEA AI Chat — ${c.title}\n\n`;
       content += `> Exported from SEA AI · Powered by SEA\n\n`;
       c.messages.forEach((m) => {
-        const who = m.role === "user" ? "🧑 You" : "🤖 SEA AI";
+        const who = m.role === "user" ? "You" : "SEA AI";
         if (m.type === "image") content += `### ${who}\n\n![${m.prompt || "image"}](${m.imageUrl || ""})\n\n`;
         else content += `### ${who}\n\n${m.content}\n\n`;
       });
@@ -1591,7 +1591,7 @@ print("🌊 POWERED BY SEA")`,
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast("⬇️ Chat exported as ." + ext, "ok");
+    toast("Chat exported as ." + ext, "ok");
   }
 
   sendBtn.addEventListener("click", () => sendMessage());

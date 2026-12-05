@@ -94,13 +94,13 @@
           <span class="plus">＋</span> New Chat
         </button>
         <select id="personaSelect" class="persona-select" title="AI Persona" aria-label="AI persona">
-          <option value="sea">🌊 SEA AI (default)</option>
-          <option value="teacher">👩‍🏫 Teacher</option>
-          <option value="coder">👨‍💻 Coder</option>
-          <option value="friend">🤝 Friend</option>
-          <option value="doctor">🩺 Health Guide</option>
-          <option value="writer">✍️ Writer</option>
-          <option value="translator">🌍 Translator</option>
+          <option value="sea">SEA AI (default)</option>
+          <option value="teacher">Teacher</option>
+          <option value="coder">Coder</option>
+          <option value="friend">Friend</option>
+          <option value="doctor">Health Guide</option>
+          <option value="writer">Writer</option>
+          <option value="translator">Translator</option>
         </select>
       </div>
 
@@ -108,11 +108,11 @@
 
       <div class="side-foot">
         <div class="side-tools">
-          <button class="side-tool" id="dashBtn" title="Usage dashboard">📊 Dashboard</button>
-          <button class="side-tool" id="promptsBtn" title="Prompt library">📚 Prompts</button>
-          <button class="side-tool" id="cmdkBtn" title="Command palette (Ctrl+K)">⌨️ Commands</button>
-          <button class="side-tool" id="codeBtn" title="Code canvas">💻 Code</button>
-          <button class="side-tool dl-tool" id="dlBtn" title="Download SEA AI app">⬇️ Download</button>
+          <button class="side-tool" id="dashBtn" title="Usage dashboard"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg><span>Dashboard</span></button>
+          <button class="side-tool" id="promptsBtn" title="Prompt library"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Prompts</span></button>
+          <button class="side-tool" id="cmdkBtn" title="Command palette (Ctrl+K)"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg><span>Commands</span></button>
+          <button class="side-tool" id="codeBtn" title="Code canvas"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg><span>Code</span></button>
+          <button class="side-tool dl-tool" id="dlBtn" title="Download SEA AI app"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Download</span></button>
         </div>
         <div class="swatches" title="Theme color">
           <button class="swatch" data-a1="#22d3ee" data-a2="#06b6d4" style="--c:#22d3ee" aria-label="Cyan theme"></button>
@@ -138,11 +138,11 @@
         <div class="model-pill">
           <span class="dot"></span>
           <select id="modelSelect" title="Choose AI model" aria-label="AI model">
-            <option value="openai-fast">⚡ SEA Fast</option>
-            <option value="openai">🧠 GPT-6 Luna</option>
-            <option value="gpt-oss">🔬 gpt-oss</option>
-            <option value="gpt-oss-20b">🧪 gpt-oss-20b</option>
-            <option value="ovh-reasoning">💭 Reasoning</option>
+            <option value="openai-fast">SEA Fast</option>
+            <option value="openai">GPT-6 Luna</option>
+            <option value="gpt-oss">gpt-oss</option>
+            <option value="gpt-oss-20b">gpt-oss-20b</option>
+            <option value="ovh-reasoning">Reasoning</option>
           </select>
           <span class="online">Online</span>
         </div>
@@ -169,9 +169,9 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
         </button>
         <div id="exportMenu">
-          <button data-fmt="md">📄 Export as Markdown (.md)</button>
-          <button data-fmt="txt">📝 Export as Text (.txt)</button>
-          <button data-fmt="json">{ } Export as JSON (.json)</button>
+          <button data-fmt="md"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span>Export as Markdown (.md)</span></button>
+          <button data-fmt="txt"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg><span>Export as Text (.txt)</span></button>
+          <button data-fmt="json"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1"/><path d="M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"/></svg><span>Export as JSON (.json)</span></button>
         </div>
       </header>
 
@@ -195,11 +195,11 @@
           <h2 class="hero-title">WELCOME TO SEA AI</h2>
           <p class="hero-sub">Ask me anything — knowledge, code, writing, advice, math, life… I’m SEA AI, your human-like assistant.</p>
           <div class="chips">
-            <button class="chip">Explain quantum physics in simple words</button>
-            <button class="chip">Write a beautiful poem about the ocean</button>
-            <button class="chip">Help me learn JavaScript from zero</button>
-            <button class="chip">Give me career advice after FSc</button>
-            <button class="chip imagine">🖼️ /imagine a futuristic city under the sea</button>
+            <button class="chip"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg><span>Explain quantum physics in simple words</span></button>
+            <button class="chip"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg><span>Write a beautiful poem about the ocean</span></button>
+            <button class="chip"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg><span>Help me learn JavaScript from zero</span></button>
+            <button class="chip"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Give me career advice after FSc</span></button>
+            <button class="chip imagine"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>/imagine a futuristic city under the sea</span></button>
           </div>
         </div>
       </div>
@@ -207,7 +207,7 @@
       <!-- Composer -->
       <div id="composerWrap">
         <div id="attachBar" class="hidden">
-          <span id="attachChip">📄 <b id="attachName"></b> <span id="attachMeta"></span>
+          <span id="attachChip"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><b id="attachName"></b> <span id="attachMeta"></span>
             <button id="attachRemove" title="Remove attachment" aria-label="Remove attachment">✕</button>
           </span>
         </div>
@@ -242,7 +242,7 @@
   <div id="dashModal" class="modal" aria-hidden="true">
     <div class="modal-card dash-card" role="dialog" aria-label="Usage dashboard">
       <div class="modal-head">
-        <h3>📊 Usage Dashboard</h3>
+        <h3><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg><span>Usage Dashboard</span></h3>
         <button class="modal-close" data-close="dashModal" aria-label="Close">✕</button>
       </div>
       <div class="stat-grid" id="statGrid"></div>
@@ -258,7 +258,7 @@
   <div id="promptModal" class="modal" aria-hidden="true">
     <div class="modal-card prompt-card" role="dialog" aria-label="Prompt library">
       <div class="modal-head">
-        <h3>📚 Prompt Library</h3>
+        <h3><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Prompt Library</span></h3>
         <button class="modal-close" data-close="promptModal" aria-label="Close">✕</button>
       </div>
       <div class="prompt-save-row">
@@ -274,7 +274,7 @@
   <div id="codeModal" class="modal" aria-hidden="true">
     <div class="modal-card code-card" role="dialog" aria-label="Code canvas">
       <div class="modal-head">
-        <h3>💻 Code Canvas</h3>
+        <h3><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg><span>Code Canvas</span></h3>
         <div class="code-head-actions">
           <select id="codeLang" aria-label="Language">
             <option value="js">JavaScript</option>
@@ -288,7 +288,7 @@
       <textarea id="codeEditor" spellcheck="false">// Write JS and hit Run — console.log appears below
 const colors = ["cyan", "violet", "pink"];
 colors.forEach((c, i) => console.log(`Wave ${i + 1}: ${c}`));
-console.log("🌊 POWERED BY SEA");</textarea>
+console.log("POWERED BY SEA");</textarea>
       <div class="code-output">
         <div class="code-output-label">Output</div>
         <pre id="codeOut">—</pre>
