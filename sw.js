@@ -1,5 +1,5 @@
 /* SEA AI — Service Worker (offline shell + cache-first static assets) */
-  const CACHE = "sea-ai-v9";
+  const CACHE = "sea-ai-v10";
   const ASSETS = [
     "./",
     "./index.html",
@@ -23,8 +23,13 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    ).then(() => self.clients.claim()).then(() =>
+      self.clients.matchAll().then((cs) => cs.forEach((c) => c.postMessage({ type: "SEA_NEW_BUILD" })))
+    )
   );
+});
+self.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "SEA_SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("fetch", (e) => {
@@ -47,7 +52,22 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-  // cache-first for everything else (icons, css, images)
+  // Network-first for CSS too (updates arrive immediately)
+  if (url.pathname.endsWith(".css")) {
+    e.respondWith(
+      fetch(e.request)
+        .then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(e.request))
+    );
+    return;
+  }
+  // cache-first for icons/images
   e.respondWith(
     caches.match(e.request).then((cached) => {
       const fetched = fetch(e.request)

@@ -1,6 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
+  const SEA_BUILD = "20261205-10";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -2236,6 +2237,18 @@ print("POWERED BY SEA")`,
     s.addEventListener("click", () => setTheme(s.dataset.a1, s.dataset.a2)));
 
   /* ---------- Init ---------- */
+  // Service worker found a new build → reload once to pick it up
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (ev) => {
+      if (ev.data && ev.data.type === "SEA_NEW_BUILD") {
+        try {
+          if (sessionStorage.getItem("sea_reloaded")) return;
+          sessionStorage.setItem("sea_reloaded", "1");
+        } catch (_) {}
+        location.reload();
+      }
+    });
+  }
   load();
   if (!chats.length) newChat(true);
   else activeId = chats[0].id;
