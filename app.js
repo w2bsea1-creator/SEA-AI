@@ -320,10 +320,9 @@
     const bubble = wrap.querySelector(".bubble");
     if (m.pending) {
       bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
-    } else if (m.type === "image") {
-      bubble.innerHTML = renderImageMsg(m);
-      const im = bubble.querySelector("img");
-      if (im) im.addEventListener("click", () => openViewer(im.src));
+    } else if (m.type === "image" || m.type === "video") {
+      bubble.innerHTML = renderMediaMsg(m);
+      bindMediaActions(wrap, m);
     } else {
       const shown = m.display || m.content;
       let html = mdRender(shown);
@@ -340,7 +339,7 @@
 
     wrap.querySelector(".copy").addEventListener("click", async (e) => {
       try {
-        const txt = m.type === "image" ? (m.imageUrl || m.prompt || "") : (m.content || "");
+        const txt = (m.type === "image" || m.type === "video") ? (m.mediaUrl || m.prompt || m.content || "") : (m.content || "");
         await navigator.clipboard.writeText(txt);
         const _lbl = e.currentTarget.querySelector(".lbl");
         if (_lbl) { _lbl.textContent = "Copied!"; setTimeout(() => (_lbl.textContent = "Copy"), 1400); }
@@ -366,17 +365,146 @@
   }
 
   /* ---------- Image messages ---------- */
-  function renderImageMsg(m) {
-    if (m.imageLoading) {
-      return `<div class="img-loading"><span class="spark"></span> Painting your imagination…</div>
-        <div class="img-caption"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.6-1.4-.4-.4-.6-.9-.6-1.4 0-1.1.9-2 2-2h2.4A4.8 4.8 0 0 0 22 10.4C22 5.8 17.5 2 12 2z"/></svg> ${escapeHtml(m.prompt || "image")}</div>`;
+  /* ---------- Premium media: image + video (SEA AI branded) ---------- */
+  const MEDIA_IC = {
+    image: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
+    video: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m22 8-6 4 6 4V8z"/></svg>',
+    dl: '<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>',
+    play: '<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
+    spark: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>',
+    warn: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+  };
+
+  function escapeAttr(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function slugify(s) {
+    return String(s || "sea-ai").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "sea-ai";
+  }
+
+  function renderMediaMsg(m) {
+    const kind = m.type === "video" ? "video" : "image";
+    const kindLabel = kind === "video" ? "SEA AI VIDEO" : "SEA AI IMAGE";
+    if (m.mediaLoading) {
+      const steps = kind === "video"
+        ? ["Composing scene…", "Painting frames…", "Animating motion…", "Finalizing SEA AI clip…"]
+        : ["Composing prompt…", "Painting pixels…", "Adding light & detail…", "Finalizing SEA AI artwork…"];
+      return `<div class="gen-card loading">
+        <div class="gen-top"><span class="gen-badge">${MEDIA_IC.spark}${kindLabel}</span><span class="gen-live">LIVE</span></div>
+        <div class="gen-stage">
+          <div class="gen-orb"></div>
+          <div class="gen-steps">${steps.map((s, i) => `<div class="gen-step" data-i="${i}">${s}</div>`).join("")}</div>
+          <div class="gen-bar"><i></i></div>
+        </div>
+        <div class="gen-prompt">${escapeHtml(m.prompt || "")}</div>
+      </div>`;
     }
-    if (m.imageError) {
-      return `<div class="img-loading"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg> Image failed — try again with /imagine</div>
-        <div class="img-caption"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.6-1.4-.4-.4-.6-.9-.6-1.4 0-1.1.9-2 2-2h2.4A4.8 4.8 0 0 0 22 10.4C22 5.8 17.5 2 12 2z"/></svg> ${escapeHtml(m.prompt || "image")}</div>`;
+    if (m.mediaError) {
+      return `<div class="gen-card error">
+        <div class="gen-top"><span class="gen-badge">${MEDIA_IC.warn}${kindLabel}</span></div>
+        <div class="gen-stage err">${MEDIA_IC.warn}<span>${kind === "video" ? "Video failed — try again" : "Image failed — try again"}</span></div>
+        <div class="gen-prompt">${escapeHtml(m.prompt || "")}</div>
+        <div class="gen-actions">
+          <button class="gen-btn primary" data-act="retry" data-kind="${kind}">${MEDIA_IC.spark} Retry ${kind}</button>
+        </div>
+      </div>`;
     }
-    return `<div class="img-wrap"><img src="${escapeHtml(m.imageUrl)}" alt="${escapeHtml(m.prompt || "generated image")}" loading="lazy"></div>
-      <div class="img-caption"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.6-1.4-.4-.4-.6-.9-.6-1.4 0-1.1.9-2 2-2h2.4A4.8 4.8 0 0 0 22 10.4C22 5.8 17.5 2 12 2z"/></svg> ${escapeHtml(m.prompt || "")} · <a href="${escapeHtml(m.imageUrl)}" target="_blank" rel="noopener">open full size</a></div>`;
+    const resPicker = kind === "video" ? `<div class="gen-res" role="group" aria-label="Video resolution">
+      ${["480", "720", "1080"].map((r) => `<button class="gen-res-btn${(m.resolution || "720") === r ? " active" : ""}" data-res="${r}" data-act="res">${r}p</button>`).join("")}
+    </div>` : "";
+    const mediaHtml = kind === "video"
+      ? `<div class="gen-stage media"><video class="gen-media" src="${escapeAttr(m.mediaUrl)}" controls playsinline preload="metadata" poster="${escapeAttr(m.posterUrl || "")}"></video>
+          <div class="gen-sea-watermark">SEA AI</div></div>`
+      : `<div class="gen-stage media"><img class="gen-media" src="${escapeAttr(m.mediaUrl)}" alt="${escapeAttr(m.prompt || "SEA AI image")}" loading="lazy">
+          <div class="gen-sea-watermark">SEA AI</div></div>`;
+    return `<div class="gen-card done">
+      <div class="gen-top"><span class="gen-badge">${kind === "video" ? MEDIA_IC.video : MEDIA_IC.image}${kindLabel}</span>
+        <span class="gen-meta">${kind === "video" ? ((m.resolution || "720") + "p") : "1024×1024"}</span></div>
+      ${mediaHtml}
+      <div class="gen-prompt">${escapeHtml(m.prompt || "")}</div>
+      <div class="gen-actions">
+        <button class="gen-btn primary" data-act="download" data-kind="${kind}">${MEDIA_IC.dl} Download</button>
+        <button class="gen-btn" data-act="regen" data-kind="${kind}">${MEDIA_IC.spark} Regenerate</button>
+        ${kind === "image" ? `<button class="gen-btn" data-act="full"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg> Fullscreen</button>` : ""}
+        ${resPicker}
+      </div>
+    </div>`;
+  }
+
+  function bindMediaActions(wrap, m) {
+    wrap.querySelectorAll("[data-act]").forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const act = btn.dataset.act;
+        if (act === "download") {
+          await downloadMedia(m, btn);
+        } else if (act === "regen") {
+          if (m.type === "video") handleVideo(m.prompt, m.resolution || "720", true);
+          else handleImagine(m.prompt, true);
+        } else if (act === "retry") {
+          if (m.type === "video") handleVideo(m.prompt, m.resolution || "720", true);
+          else handleImagine(m.prompt, true);
+        } else if (act === "full") {
+          if (m.mediaUrl) openViewer(m.mediaUrl);
+        } else if (act === "res") {
+          const res = btn.dataset.res;
+          if (res && res !== String(m.resolution || "720")) {
+            handleVideo(m.prompt, res, true);
+          }
+        }
+      });
+    });
+    // click media itself → download
+    const media = wrap.querySelector(".gen-media");
+    if (media && m.mediaUrl) {
+      media.style.cursor = "pointer";
+      media.addEventListener("click", (e) => {
+        e.stopPropagation();
+        downloadMedia(m, null);
+      });
+    }
+    // progress steps animation while loading
+    if (m.mediaLoading) {
+      const steps = wrap.querySelectorAll(".gen-step");
+      let i = 0;
+      const tick = () => {
+        steps.forEach((s, idx) => s.classList.toggle("on", idx <= i));
+        i = (i + 1) % (steps.length + 2);
+        if (wrap.isConnected && m.mediaLoading) wrap._stepTimer = setTimeout(tick, 700);
+      };
+      tick();
+    }
+  }
+
+  async function downloadMedia(m, btn) {
+    if (!m.mediaUrl) { toast("Nothing to download yet", "err"); return; }
+    try {
+      let href = m.mediaUrl;
+      let name = `sea-ai-${m.type === "video" ? "video" : "image"}-${slugify(m.prompt)}.${m.type === "video" ? "webm" : "png"}`;
+      // Prefer branded blob when possible (same-origin / CORS)
+      try {
+        const blob = await (await fetch(m.mediaUrl)).blob();
+        href = URL.createObjectURL(blob);
+        const ext = (blob.type || "").includes("webm") ? "webm" : (blob.type || "").includes("mp4") ? "mp4" : (blob.type || "").includes("jpeg") ? "jpg" : "png";
+        name = `sea-ai-${m.type === "video" ? "video" : "image"}-${slugify(m.prompt)}.${ext}`;
+      } catch (_) { /* direct URL fallback */ }
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (href.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(href), 8000);
+      if (btn) {
+        const _lbl = btn.querySelector(".lbl");
+        toast(m.type === "video" ? "Video downloading — SEA AI" : "Image downloading — SEA AI", "ok");
+      } else {
+        toast(m.type === "video" ? "Video downloading — SEA AI" : "Image downloading — SEA AI", "ok");
+      }
+    } catch (_) {
+      window.open(m.mediaUrl, "_blank", "noopener");
+    }
   }
 
   function openViewer(src) {
@@ -387,55 +515,437 @@
 
   function buildImageUrl(prompt) {
     const seed = Math.floor(Math.random() * 999999);
-    // same-origin proxy first (works in restricted previews); direct is the fallback in handleImagine
-    return { proxy: `/api/image?prompt=${encodeURIComponent(prompt)}&seed=${seed}`, direct: `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}&model=flux` };
+    return {
+      proxy: `/api/image?prompt=${encodeURIComponent(prompt)}&seed=${seed}`,
+      direct: `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}&model=flux`,
+    };
   }
 
-  async function handleImagine(prompt) {
+  /* Draw image → canvas, stamp SEA AI watermark (replaces any provider logo area). */
+  function brandImageToDataURL(img) {
+    try {
+      const w = img.naturalWidth || img.width || 1024;
+      const h = img.naturalHeight || img.height || 1024;
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      // bottom bar to mask provider watermark if any
+      const barH = Math.max(36, Math.round(h * 0.055));
+      const grad = ctx.createLinearGradient(0, h - barH, 0, h);
+      grad.addColorStop(0, "rgba(5,6,15,0)");
+      grad.addColorStop(1, "rgba(5,6,15,0.72)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, h - barH, w, barH);
+      // SEA AI wordmark
+      const fs = Math.max(16, Math.round(h * 0.032));
+      ctx.font = `800 ${fs}px Inter, Sora, system-ui, sans-serif`;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "bottom";
+      ctx.shadowColor = "rgba(0,0,0,.55)";
+      ctx.shadowBlur = 8;
+      const txt = "SEA AI";
+      const tw = ctx.measureText(txt).width;
+      const padX = Math.round(w * 0.025);
+      const padY = Math.round(h * 0.022);
+      // chip background
+      ctx.shadowBlur = 0;
+      const chipW = tw + fs * 1.2;
+      const chipH = fs * 1.55;
+      const cx = w - padX - chipW;
+      const cy = h - padY - chipH;
+      const r = chipH / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + r, cy);
+      ctx.arcTo(cx + chipW, cy, cx + chipW, cy + chipH, r);
+      ctx.arcTo(cx + chipW, cy + chipH, cx, cy + chipH, r);
+      ctx.arcTo(cx, cy + chipH, cx, cy, r);
+      ctx.arcTo(cx, cy, cx + chipW, cy, r);
+      ctx.closePath();
+      const g2 = ctx.createLinearGradient(cx, cy, cx + chipW, cy + chipH);
+      g2.addColorStop(0, "#22d3ee");
+      g2.addColorStop(0.5, "#a855f7");
+      g2.addColorStop(1, "#ec4899");
+      ctx.fillStyle = g2;
+      ctx.globalAlpha = 0.92;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#041018";
+      ctx.font = `800 ${fs}px Inter, Sora, system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(txt, cx + chipW / 2, cy + chipH / 2 + 1);
+      return c.toDataURL("image/png");
+    } catch (_) {
+      return img.src; // CORS-tainted fallback
+    }
+  }
+
+  function preloadImage(src, cross) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      if (cross) img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
+  function pushMediaNode(msg) {
     const c = currentChat();
-    if (!c) return;
-    const msg = {
-      role: "assistant", type: "image", prompt, ts: Date.now(),
-      imageUrl: "", imageLoading: true, imageError: false,
-    };
+    if (!c) return null;
     c.messages.push(msg);
     emptyState.classList.add("hidden");
     const node = msgNode(msg);
     messagesEl.appendChild(node);
     scrollBottom();
-    bumpStat("image", 0);
     save();
+    return node;
+  }
+
+  function refreshMediaNode(msg) {
+    // find last matching node and re-render bubble + bindings
+    const nodes = messagesEl.querySelectorAll(".msg");
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const b = nodes[i].querySelector(".bubble");
+      if (b && b.querySelector(".gen-card")) {
+        // verify it's ours by data — re-render all gen cards is heavy; use direct
+      }
+    }
+    // simplest: re-render whole chat (media msgs are few)
+    const active = document.activeElement;
+    renderMessages();
+    if (active && active.focus) try { active.focus(); } catch (_) {}
+    scrollBottom();
+  }
+
+  async function handleImagine(prompt, isRegen) {
+    const c = currentChat();
+    if (!c) return;
+    // remove previous error/regen target if regenerating same slot
+    let msg;
+    if (isRegen) {
+      // find last image message and reset it
+      for (let i = c.messages.length - 1; i >= 0; i--) {
+        if (c.messages[i].type === "image") { msg = c.messages[i]; break; }
+      }
+    }
+    if (!msg) {
+      msg = {
+        role: "assistant", type: "image", prompt, ts: Date.now(),
+        mediaUrl: "", mediaLoading: true, mediaError: false,
+      };
+      pushMediaNode(msg);
+      bumpStat("image", 0);
+    } else {
+      msg.prompt = prompt;
+      msg.mediaUrl = "";
+      msg.mediaLoading = true;
+      msg.mediaError = false;
+      msg.ts = Date.now();
+      save();
+      refreshMediaNode(msg);
+    }
 
     const urls = buildImageUrl(prompt);
     let triedDirect = false;
-    // preload to know success/failure; proxy first, direct fallback
-    const img = new Image();
-    img.onload = () => {
-      msg.imageLoading = false;
-      msg.imageUrl = img.src;
-      const b = node.querySelector(".bubble");
-      if (b) {
-        b.innerHTML = renderImageMsg(msg);
-        b.querySelector("img")?.addEventListener("click", () => openViewer(img.src));
+
+    const finish = async (src, cross) => {
+      try {
+        const img = await preloadImage(src, cross);
+        const branded = brandImageToDataURL(img);
+        msg.mediaLoading = false;
+        msg.mediaError = false;
+        msg.mediaUrl = branded;
+        save();
+        refreshMediaNode(msg);
+        speakIfOn("Here's the image you asked for.");
+      } catch (e) {
+        if (!triedDirect) {
+          triedDirect = true;
+          finish(urls.direct, true);
+          return;
+        }
+        msg.mediaLoading = false;
+        msg.mediaError = true;
+        save();
+        refreshMediaNode(msg);
+        toast("Image generation failed — try again", "err");
       }
-      save();
-      scrollBottom();
-      speakIfOn("Here's the image you asked for.");
     };
-    img.onerror = () => {
-      if (!triedDirect) {
-        triedDirect = true;
-        img.src = urls.direct; // fall back to direct CDN
-        return;
+    finish(urls.proxy, false);
+  }
+
+  /* ---------- Video generation (frame-animated SEA AI clip) ---------- */
+  const VIDEO_RES = { "480": { w: 854, h: 480 }, "720": { w: 1280, h: 720 }, "1080": { w: 1920, h: 1080 } };
+
+  async function generateVideoFrames(prompt, count, width, height) {
+    const frames = [];
+    const seeds = Array.from({ length: count }, () => Math.floor(Math.random() * 999999));
+    // slight prompt variants for motion feel
+    const variants = [
+      prompt,
+      `${prompt}, slight camera push in, cinematic`,
+      `${prompt}, gentle motion, dynamic angle`,
+      `${prompt}, soft light shift, film still`,
+      `${prompt}, subtle movement, detailed`,
+      `${prompt}, final frame, high detail`,
+    ];
+    for (let i = 0; i < count; i++) {
+      const p = variants[i % variants.length];
+      const seed = seeds[i];
+      const proxy = `/api/image?prompt=${encodeURIComponent(p)}&seed=${seed}`;
+      const direct = `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=${Math.min(width, 1024)}&height=${Math.min(height, 1024)}&nologo=true&seed=${seed}&model=flux`;
+      let img = null;
+      try { img = await preloadImage(proxy, false); }
+      catch (_) {
+        try { img = await preloadImage(direct, true); }
+        catch (e) { throw new Error("frame " + (i + 1) + " failed"); }
       }
-      msg.imageLoading = false;
-      msg.imageError = true;
-      const b = node.querySelector(".bubble");
-      if (b) b.innerHTML = renderImageMsg(msg);
+      frames.push(img);
+    }
+    return frames;
+  }
+
+  function drawBrandedFrame(ctx, img, w, h) {
+    // cover-fit
+    const ir = img.naturalWidth / img.naturalHeight;
+    const cr = w / h;
+    let dw, dh, dx, dy;
+    if (ir > cr) { dh = h; dw = h * ir; dx = (w - dw) / 2; dy = 0; }
+    else { dw = w; dh = w / ir; dx = 0; dy = (h - dh) / 2; }
+    ctx.drawImage(img, dx, dy, dw, dh);
+    // SEA AI watermark chip
+    const fs = Math.max(18, Math.round(h * 0.035));
+    const txt = "SEA AI";
+    ctx.font = `800 ${fs}px Inter, Sora, system-ui, sans-serif`;
+    const tw = ctx.measureText(txt).width;
+    const chipW = tw + fs * 1.2;
+    const chipH = fs * 1.55;
+    const padX = Math.round(w * 0.03);
+    const padY = Math.round(h * 0.04);
+    const cx = w - padX - chipW;
+    const cy = h - padY - chipH;
+    const r = chipH / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + r, cy);
+    ctx.arcTo(cx + chipW, cy, cx + chipW, cy + chipH, r);
+    ctx.arcTo(cx + chipW, cy + chipH, cx, cy + chipH, r);
+    ctx.arcTo(cx, cy + chipH, cx, cy, r);
+    ctx.arcTo(cx, cy, cx + chipW, cy, r);
+    ctx.closePath();
+    const g2 = ctx.createLinearGradient(cx, cy, cx + chipW, cy + chipH);
+    g2.addColorStop(0, "#22d3ee");
+    g2.addColorStop(0.5, "#a855f7");
+    g2.addColorStop(1, "#ec4899");
+    ctx.fillStyle = g2;
+    ctx.globalAlpha = 0.92;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#041018";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(txt, cx + chipW / 2, cy + chipH / 2 + 1);
+  }
+
+  function recordCanvasVideo(canvas, frames, msPerFrame) {
+    return new Promise((resolve, reject) => {
+      const stream = canvas.captureStream(30);
+      const mimeCandidates = [
+        "video/webm;codecs=vp9",
+        "video/webm;codecs=vp8",
+        "video/webm",
+        "video/mp4",
+      ];
+      const mime = mimeCandidates.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+      if (!mime) { reject(new Error("MediaRecorder not supported")); return; }
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
+      const chunks = [];
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onerror = (e) => reject(e.error || new Error("recorder error"));
+      rec.onstop = () => {
+        const blob = new Blob(chunks, { type: mime });
+        resolve({ blob, mime });
+      };
+      const ctx = canvas.getContext("2d");
+      const n = frames.length;
+      let idx = 0;
+      let start = null;
+      rec.start(250);
+      const step = (ts) => {
+        if (start === null) start = ts;
+        const elapsed = ts - start;
+        const rawIdx = Math.min(n - 1, Math.floor(elapsed / msPerFrame));
+        const localT = (elapsed % msPerFrame) / msPerFrame;
+        const nextIdx = Math.min(n - 1, rawIdx + 1);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawBrandedFrame(ctx, frames[rawIdx], canvas.width, canvas.height);
+        if (rawIdx < n - 1 && localT > 0.55) {
+          const a = (localT - 0.55) / 0.45;
+          ctx.globalAlpha = a;
+          drawBrandedFrame(ctx, frames[nextIdx], canvas.width, canvas.height);
+          ctx.globalAlpha = 1;
+        }
+        const total = (n - 1) * msPerFrame + msPerFrame;
+        if (elapsed < total) {
+          requestAnimationFrame(step);
+        } else {
+          setTimeout(() => { try { rec.stop(); } catch (_) { reject(new Error("stop failed")); } }, 200);
+        }
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  async function handleVideo(prompt, resolution, isRegen) {
+    const c = currentChat();
+    if (!c) return;
+    const res = VIDEO_RES[resolution] ? resolution : "720";
+    let msg;
+    if (isRegen) {
+      for (let i = c.messages.length - 1; i >= 0; i--) {
+        if (c.messages[i].type === "video") { msg = c.messages[i]; break; }
+      }
+    }
+    if (!msg) {
+      msg = {
+        role: "assistant", type: "video", prompt, resolution: res, ts: Date.now(),
+        mediaUrl: "", mediaLoading: true, mediaError: false,
+      };
+      pushMediaNode(msg);
+      bumpStat("image", 0); // count media gen
+    } else {
+      msg.prompt = prompt;
+      msg.resolution = res;
+      msg.mediaUrl = "";
+      msg.mediaLoading = true;
+      msg.mediaError = false;
+      msg.ts = Date.now();
       save();
-      toast("Image generation failed — try again", "err");
-    };
-    img.src = urls.proxy;
+      refreshMediaNode(msg);
+    }
+
+    try {
+      const { w, h } = VIDEO_RES[res];
+      // keep canvas reasonable on low-end devices
+      const cw = Math.min(w, 1920);
+      const ch = Math.min(h, 1080);
+      const frames = await generateVideoFrames(prompt, 6, cw, ch);
+      const canvas = document.createElement("canvas");
+      canvas.width = cw;
+      canvas.height = ch;
+      const { blob } = await recordCanvasVideo(canvas, frames, 900);
+      const url = URL.createObjectURL(blob);
+      // cleanup previous blob url
+      if (msg.mediaUrl && msg.mediaUrl.startsWith("blob:")) {
+        try { URL.revokeObjectURL(msg.mediaUrl); } catch (_) {}
+      }
+      msg.mediaLoading = false;
+      msg.mediaError = false;
+      msg.mediaUrl = url;
+      msg.resolution = res;
+      save();
+      refreshMediaNode(msg);
+      speakIfOn("Here's the video you asked for.");
+      toast(`SEA AI video ready — ${res}p`, "ok");
+    } catch (e) {
+      console.error(e);
+      msg.mediaLoading = false;
+      msg.mediaError = true;
+      save();
+      refreshMediaNode(msg);
+      toast("Video generation failed — try again", "err");
+    }
+  }
+
+  /* ---------- Smart media intent (no /imagine needed) ---------- */
+  function detectMediaIntent(raw) {
+    const t = String(raw || "").trim();
+    if (!t) return null;
+
+    // explicit slash commands
+    let m = t.match(/(?:^|\s)\/imagine\s+([\s\S]+)/i);
+    if (m) return { type: "image", prompt: m[1].trim() };
+    m = t.match(/(?:^|\s)\/video\s+([\s\S]+)/i);
+    if (m) return { type: "video", prompt: m[1].trim() };
+
+    const hasVideo = /\b(video|clip|reel|film|animation)\b/i.test(t);
+    const hasImage = /\b(image|picture|photo|pic|tasveer|taasweer|drawing|draw|artwork|wallpaper)\b/i.test(t);
+    if (!hasVideo && !hasImage) return null;
+    // Don't hijack pure Q&A that merely mentions image/video (e.g. "what is an image")
+    const questionOnly = /^(what|why|who|when|where|which|how|explain|define|tell me|kya|kaisa|kaise|kaun|kab|kyun)\b/i.test(t) && !/\b(banao|bana|bana\s+do|make|create|generate|draw|chahiye|start)\b/i.test(t);
+    if (questionOnly) return null;
+
+    // video wins if both mentioned with video action
+    const videoAction = /\b(banao|bana|bana\s+do|banana|bana\s+ke|make|creates?|generate|generate\s+kar|do|chahiye|want|need|start|shuru)\b/i;
+    const imageAction = /\b(banao|bana|bana\s+do|banana|bana\s+ke|make|creates?|generate|draw|draw\s+kar|chahiye|want|need)\b/i;
+
+    function stripCommand(s) {
+      return s
+        .replace(/(?:^|\s)\/(?:imagine|video)\s+/ig, " ")
+        .replace(/\b(?:please|plz|yar|yaar|yr|bhai|bro|ek|a|an|the)\b/ig, " ")
+        .replace(/\b(?:banao|bana\s+do|bana\s+ke|bana|banana|make|create|creates|generate|generate\s+kar|draw|drawing|chahiye|want|need|for\s+me|mera|meri|mere)\b/ig, " ")
+        .replace(/\b(?:image|picture|photo|pic|video|clip|reel|film|tasveer|taasweer|artwork|wallpaper)\b/ig, " ")
+        .replace(/\b(?:of|about|main|me|mein|wala|wali|kar|ke|ki|ka|say|se|ko|hai|haye|ho|raha|rahi|rahe|do|doon|karo|karna|karni|chahiye|want|need|for|my|mera|meri|mere|ye|wo|yeh|wala|wali)\b/ig, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    // Priority: explicit video request patterns
+    const videoPatterns = [
+      /(?:^|\s)(?:video|clip|reel)\s+(?:banao|bana|bana\s+do|banana|make|create|generate|chahiye)\b[:\s]*([\s\S]*)/i,
+      /(?:^|\s)(?:make|create|generate|start)\s+(?:a\s+|an\s+|the\s+)?(?:video|clip|reel)\b[:\s]*(?:of\s+|about\s+)?([\s\S]*)/i,
+      /(?:^|\s)(?:ka|ki|ke|wala|wali)\s+video\s+(?:banao|bana|bana\s+do|banana)\b[:\s]*([\s\S]*)/i,
+      /(?:^|\s)video\s+(?:main|me|mein|of|about|for)\s+([\s\S]+)/i,
+      /(?:^|\s)(?:yr|yaar|bhai)?\s*video\s+(?:banao|bana|bana\s+do)\b[:\s]*([\s\S]*)/i,
+    ];
+    if (hasVideo && (videoAction.test(t) || videoPatterns.some((p) => p.test(t)))) {
+      let prompt = "";
+      for (let pi = 0; pi < videoPatterns.length; pi++) {
+        const mm = t.match(videoPatterns[pi]);
+        if (mm) {
+          const cap = (mm[1] || "").trim();
+          // light strip for free-form scene sentences (video main …)
+          prompt = (pi === 3) ? cap.replace(/\s+/g, " ").trim() : stripCommand(cap).trim();
+          break;
+        }
+      }
+      if (!prompt) prompt = stripCommand(t);
+      if (prompt.length < 2) prompt = "cinematic scene";
+      return { type: "video", prompt };
+    }
+
+    // Image request patterns
+    const imagePatterns = [
+      /(?:^|\s)(?:image|picture|photo|pic|tasveer|artwork|wallpaper)\s+(?:banao|bana|bana\s+do|banana|make|create|generate|draw|chahiye)\b[:\s]*([\s\S]*)/i,
+      /(?:^|\s)(?:make|create|generate|draw|banao|bana|bana\s+do)\s+(?:an?\s+|the\s+)?(?:image|picture|photo|pic|artwork|drawing|wallpaper)\b[:\s]*(?:of\s+|about\s+)?([\s\S]*)/i,
+      /(?:^|\s)(?:ka|ki|ke|wala|wali)\s+(?:image|picture|photo|tasveer)\s+(?:banao|bana|bana\s+do|banana)\b[:\s]*([\s\S]*)/i,
+      /(?:^|\s)(?:image|picture|photo)\s+(?:of|about|for)\s+([\s\S]+)/i,
+      /(?:^|\s)(?:draw|banao|bana)\s+(?:me\s+|mera\s+|meri\s+)?([\s\S]+)/i,
+    ];
+    if (hasImage && (imageAction.test(t) || imagePatterns.some((p) => p.test(t)))) {
+      let prompt = "";
+      for (const p of imagePatterns) {
+        const mm = t.match(p);
+        if (mm) { prompt = stripCommand(mm[1] || "").trim(); break; }
+      }
+      if (!prompt) prompt = stripCommand(t);
+      if (prompt.length < 2) prompt = "beautiful artwork";
+      // If user only said "image banao" without subject, still generate
+      return { type: "image", prompt };
+    }
+
+    // "image bana ke say" style — image word + bana nearby
+    if (hasImage && /\bbana\b|\bbanao\b|\bbana\s+do\b/i.test(t)) {
+      const prompt = stripCommand(t) || "beautiful artwork";
+      return { type: "image", prompt };
+    }
+    // "video main ye ho" style
+    if (hasVideo && /\bmain\b|\bme\b|\bmein\b/i.test(t)) {
+      const prompt = stripCommand(t) || "cinematic scene";
+      return { type: "video", prompt };
+    }
+    return null;
   }
 
   /* ---------- Voice: WELCOME TO SEA AI ---------- */
@@ -1301,19 +1811,19 @@ print("POWERED BY SEA")`,
       return;
     }
 
-    // /imagine → image generation (no LLM call) — works with optional emoji prefix
-    const imagineMatch = !reuseLastUser && text.match(/(?:^|\s)\/imagine\s+([\s\S]+)/i);
-    if (imagineMatch) {
+    // Smart media intent: /imagine, /video, or natural language (image/video banao…)
+    const mediaIntent = !reuseLastUser ? detectMediaIntent(text) : null;
+    if (mediaIntent) {
       input.value = "";
       autoGrow();
       renderHistory();
-      // render the user message we just pushed
       if (!reuseLastUser) {
         messagesEl.appendChild(msgNode(c.messages[c.messages.length - 1]));
         scrollBottom();
       }
       save();
-      handleImagine(imagineMatch[1].trim());
+      if (mediaIntent.type === "video") handleVideo(mediaIntent.prompt, "720", false);
+      else handleImagine(mediaIntent.prompt, false);
       clearAttachment();
       input.focus();
       return;
@@ -1566,18 +2076,20 @@ print("POWERED BY SEA")`,
       content += `> Exported from SEA AI · Powered by SEA\n\n`;
       c.messages.forEach((m) => {
         const who = m.role === "user" ? "You" : "SEA AI";
-        if (m.type === "image") content += `### ${who}\n\n![${m.prompt || "image"}](${m.imageUrl || ""})\n\n`;
+        if (m.type === "image") content += `### ${who}\n\n![${m.prompt || "image"}](${m.mediaUrl && m.mediaUrl.startsWith("blob:") ? "" : (m.mediaUrl || "")})\n\n`;
+        else if (m.type === "video") content += `### ${who}\n\n[Video: ${m.prompt || "video"}](${m.mediaUrl && m.mediaUrl.startsWith("blob:") ? "" : (m.mediaUrl || "")})\n\n`;
         else content += `### ${who}\n\n${m.content}\n\n`;
       });
     } else if (fmt === "json") {
       ext = "json"; mime = "application/json";
-      content = JSON.stringify({ app: "SEA AI", title: c.title, exportedAt: new Date().toISOString(), messages: c.messages.filter(m => m.type !== "image" || m.imageUrl) }, null, 2);
+      content = JSON.stringify({ app: "SEA AI", title: c.title, exportedAt: new Date().toISOString(), messages: c.messages.filter(m => (m.type !== "image" && m.type !== "video") || m.mediaUrl) }, null, 2);
     } else { // txt
       ext = "txt";
       content = `SEA AI Chat — ${c.title}\n${"=".repeat(40)}\n\n`;
       c.messages.forEach((m) => {
         const who = m.role === "user" ? "You" : "SEA AI";
-        if (m.type === "image") content += `[${who}] Image: ${m.prompt || ""} (${m.imageUrl || "n/a"})\n\n`;
+        if (m.type === "image") content += `[${who}] Image: ${m.prompt || ""}\n\n`;
+        else if (m.type === "video") content += `[${who}] Video: ${m.prompt || ""} (${m.resolution || "720"}p)\n\n`;
         else content += `[${who}]\n${m.content}\n\n`;
       });
       content += "— POWERED BY SEA —\n";
