@@ -17,7 +17,8 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{
-  font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
   background:var(--bg);
   color:var(--text);
   overflow:hidden;
@@ -775,3 +776,178 @@ body::after{
   #cmdkInput{font-size:15px;padding:14px 16px}
   .code-head-actions select{max-width:96px}
 }
+
+/* ================= FULL PREMIUM PACK ================= */
+
+/* ---------- 1. Premium typography (Sora headings) ---------- */
+.splash-title,.hero-title,.brand-name,.call-name,.stat-box .s-val,.remember .name,.crown .main{
+  font-family:"Sora","Segoe UI",system-ui,sans-serif;
+}
+.bubble{line-height:1.78}
+.msg-role{letter-spacing:1.8px}
+.hero-sub{letter-spacing:.2px}
+.bubble h2,.bubble h3,.bubble h4{font-family:"Sora","Segoe UI",system-ui,sans-serif;letter-spacing:-.2px}
+
+/* ---------- 2. Animated gradient border — composer ---------- */
+#composer{
+  position:relative;
+  background:
+    linear-gradient(rgba(12,15,30,.92),rgba(12,15,30,.92)) padding-box,
+    linear-gradient(120deg,var(--a1),var(--a3),var(--a4),#22d3ee,var(--a3)) border-box;
+  border:1.5px solid transparent;
+  background-size:100% 100%,300% 100%;
+}
+#composer:focus-within{
+  animation:borderFlow 3.2s linear infinite;
+  box-shadow:var(--shadow),0 0 0 3px color-mix(in srgb,var(--a3) 22%,transparent),0 0 38px color-mix(in srgb,var(--a1) 18%,transparent);
+  border-color:transparent;
+}
+@keyframes borderFlow{
+  0%{background-position:0 0,0% 50%}
+  100%{background-position:0 0,300% 50%}
+}
+
+/* ---------- 3. Glassmorphism 2.0 — gradient hairlines + deeper blur ---------- */
+#topbar{
+  background:rgba(7,9,20,.66);
+  backdrop-filter:blur(20px) saturate(1.4);
+  -webkit-backdrop-filter:blur(20px) saturate(1.4);
+}
+#topbar::after{
+  content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--a1) 55%,transparent),color-mix(in srgb,var(--a3) 55%,transparent),color-mix(in srgb,var(--a4) 45%,transparent),transparent);
+  opacity:.75;
+}
+#sidebar{
+  backdrop-filter:blur(24px) saturate(1.35);
+  -webkit-backdrop-filter:blur(24px) saturate(1.35);
+}
+#sidebar::after{
+  content:"";position:absolute;top:0;right:-1px;bottom:0;width:1px;pointer-events:none;
+  background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--a1) 50%,transparent),color-mix(in srgb,var(--a3) 50%,transparent),transparent);
+  opacity:.7;
+}
+.avatar{position:relative}
+.msg.ai .avatar::after{
+  content:"";position:absolute;inset:-2px;border-radius:inherit;z-index:-1;
+  background:conic-gradient(from 180deg,var(--a1),var(--a3),var(--a4),var(--a1));
+  opacity:.55;filter:blur(4px);
+}
+
+/* ---------- 4. Premium message bubbles ---------- */
+.msg.ai .bubble{
+  background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 30px rgba(0,0,0,.28);
+  transition:transform .22s ease,box-shadow .25s ease,border-color .25s;
+}
+.msg.ai:hover .bubble{
+  transform:translateY(-2px);
+  border-color:color-mix(in srgb,var(--a1) 35%,transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 16px 40px rgba(0,0,0,.36),0 0 26px color-mix(in srgb,var(--a1) 12%,transparent);
+}
+.msg.user .bubble{
+  background:linear-gradient(150deg,color-mix(in srgb,var(--a3) 26%,transparent),color-mix(in srgb,var(--a4) 16%,transparent));
+  border:1px solid color-mix(in srgb,var(--a3) 38%,transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 26px rgba(0,0,0,.25);
+}
+.msg-time{
+  font-size:10.5px;font-weight:600;letter-spacing:.4px;color:var(--muted);opacity:.7;
+  margin-left:8px;text-transform:none;
+}
+.msg-role{display:flex;align-items:center;gap:2px}
+.mini-btn{
+  backdrop-filter:blur(8px);
+  border-radius:10px;
+  transition:.18s;
+}
+.mini-btn:hover{
+  border-color:color-mix(in srgb,var(--a1) 45%,transparent);
+  color:#fff;
+  transform:translateY(-1px);
+  box-shadow:0 4px 14px color-mix(in srgb,var(--a1) 18%,transparent);
+}
+.mini-btn:active{transform:scale(.94)}
+
+/* ---------- Shimmer skeleton typing ---------- */
+.typing{gap:7px;padding:8px 4px}
+.typing i{
+  width:26px;height:9px;border-radius:6px;
+  background:linear-gradient(90deg,rgba(255,255,255,.08),color-mix(in srgb,var(--a1) 55%,transparent),rgba(255,255,255,.08));
+  background-size:200% 100%;
+  animation:skel 1.25s ease-in-out infinite;
+}
+.typing i:nth-child(2){animation-delay:.18s}
+.typing i:nth-child(3){animation-delay:.36s}
+@keyframes skel{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* ---------- 5. Hero breathing glow ---------- */
+.hero-logo svg{animation:breathe 3.6s ease-in-out infinite}
+@keyframes breathe{
+  0%,100%{filter:drop-shadow(0 0 16px rgba(168,85,247,.45));transform:scale(1)}
+  50%{filter:drop-shadow(0 0 34px rgba(34,211,238,.75));transform:scale(1.045)}
+}
+.chip{position:relative;overflow:hidden}
+.chip::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.18) 50%,transparent 70%);
+  transform:translateX(-120%);
+}
+.chip:hover::after{animation:chipShine .7s ease}
+@keyframes chipShine{to{transform:translateX(120%)}}
+.chip:active{transform:scale(.96)}
+
+/* ---------- 6. Mobile polish ---------- */
+.bars{display:flex;flex-direction:column;gap:5px;width:20px}
+.bars i{
+  display:block;height:2px;width:100%;border-radius:2px;background:currentColor;
+  transition:transform .3s cubic-bezier(.4,0,.2,1),opacity .2s;
+}
+#menuBtn.x .bars i:nth-child(1){transform:translateY(7px) rotate(45deg)}
+#menuBtn.x .bars i:nth-child(2){opacity:0;transform:scaleX(.3)}
+#menuBtn.x .bars i:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.topbar-brand{display:none;align-items:center;gap:7px;font-weight:800;font-size:14.5px;letter-spacing:.8px}
+.topbar-brand em{
+  font-style:normal;
+  background:linear-gradient(90deg,var(--a1),var(--a3),var(--a4));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.topbar-brand svg{filter:drop-shadow(0 0 8px rgba(34,211,238,.55))}
+#composerWrap{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+#topbar{padding-top:calc(10px + env(safe-area-inset-top,0px))}
+@media (max-width:900px){
+  .topbar-brand{display:flex}
+  .icon-btn{width:42px;height:42px}
+  .composer-btn{width:46px;height:46px;min-width:46px}
+  .chip{padding:12px 18px}
+  .mini-btn{padding:7px 13px;font-size:12.5px}
+}
+
+/* ---------- 7. Micro-interactions ---------- */
+::-webkit-scrollbar-thumb{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--a1) 65%,transparent),color-mix(in srgb,var(--a3) 65%,transparent));
+  border:2px solid transparent;background-clip:padding-box;
+}
+::-webkit-scrollbar-thumb:hover{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--a1) 85%,transparent),color-mix(in srgb,var(--a3) 85%,transparent));
+  background-clip:padding-box;
+}
+::selection{background:color-mix(in srgb,var(--a3) 45%,transparent);color:#fff}
+:focus-visible{
+  outline:2px solid color-mix(in srgb,var(--a1) 75%,transparent);
+  outline-offset:2px;
+}
+.icon-btn,.composer-btn,.side-tool,.new-chat,#sendBtn,.enter-btn{
+  transition:transform .16s cubic-bezier(.34,1.56,.64,1),background .2s,color .2s,box-shadow .25s,filter .2s;
+}
+.icon-btn:active,.composer-btn:active,.side-tool:active,.new-chat:active{transform:scale(.91)}
+#sendBtn:active{transform:scale(.9)}
+.icon-btn:hover{box-shadow:0 6px 18px rgba(0,0,0,.3),0 0 14px color-mix(in srgb,var(--a1) 14%,transparent)}
+
+/* subtle noise texture overlay for depth */
+#chat::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+#messages{position:relative;z-index:1}
+@keyframes ripple{to{transform:scale(1);opacity:0}}

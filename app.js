@@ -294,15 +294,23 @@
     });
   }
 
+  function fmtTime(ts) {
+    if (!ts) return "";
+    try {
+      return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    } catch (_) { return ""; }
+  }
+
   function msgNode(m) {
     const wrap = document.createElement("div");
     wrap.className = `msg ${m.role === "user" ? "user" : "ai"}`;
     const avatar = m.role === "user" ? "You" : "S";
     const name = m.role === "user" ? "You" : "SEA AI";
+    const time = fmtTime(m.ts);
     wrap.innerHTML = `
       <div class="avatar">${avatar}</div>
       <div class="msg-body">
-        <div class="msg-role">${name}</div>
+        <div class="msg-role">${name}${time ? `<span class="msg-time">${time}</span>` : ""}</div>
         <div class="bubble"></div>
         <div class="msg-actions">
           <button class="mini-btn copy">⧉ Copy</button>
@@ -387,7 +395,7 @@
     const c = currentChat();
     if (!c) return;
     const msg = {
-      role: "assistant", type: "image", prompt,
+      role: "assistant", type: "image", prompt, ts: Date.now(),
       imageUrl: "", imageLoading: true, imageError: false,
     };
     c.messages.push(msg);
@@ -1287,7 +1295,7 @@ print("🌊 POWERED BY SEA")`,
       if (attachment && attachment.text) {
         userContent = text + `\n\n--- ATTACHED FILE: ${attachment.name} ---\n` + attachment.text.slice(0, 12000);
       }
-      c.messages.push({ role: "user", content: userContent, display: text, file: attachment ? attachment.name : null });
+      c.messages.push({ role: "user", content: userContent, display: text, file: attachment ? attachment.name : null, ts: Date.now() });
       bumpStat("msg", text.split(/\s+/).length);
     } else if (!c.messages.length || c.messages[c.messages.length - 1].role !== "user") {
       return;
@@ -1311,7 +1319,7 @@ print("🌊 POWERED BY SEA")`,
       return;
     }
     clearAttachment();
-    const pending = { role: "assistant", content: "", pending: true };
+    const pending = { role: "assistant", content: "", pending: true, ts: Date.now() };
     c.messages.push(pending);
     input.value = "";
     autoGrow();
@@ -1432,8 +1440,8 @@ print("🌊 POWERED BY SEA")`,
   }
 
   /* ---------- Sidebar (mobile) ---------- */
-  function openSidebar() { sidebar.classList.add("open"); overlay.classList.add("show"); }
-  function closeSidebar() { sidebar.classList.remove("open"); overlay.classList.remove("show"); }
+  function openSidebar() { sidebar.classList.add("open"); overlay.classList.add("show"); menuBtn.classList.add("x"); }
+  function closeSidebar() { sidebar.classList.remove("open"); overlay.classList.remove("show"); menuBtn.classList.remove("x"); }
 
   /* ---------- Auto-grow textarea ---------- */
   function autoGrow() {
@@ -1624,4 +1632,20 @@ print("🌊 POWERED BY SEA")`,
   initRecognition();
   // if stats was empty but chats exist, backfill chat count
   if (!stats.chats) stats.chats = chats.length;
+
+  // Premium: ripple feedback on primary buttons
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest(".icon-btn,.composer-btn,.side-tool,.new-chat,#sendBtn,.chip,.enter-btn");
+    if (!b) return;
+    const r = b.getBoundingClientRect();
+    const d = Math.max(r.width, r.height) * 2;
+    const rip = document.createElement("span");
+    rip.style.cssText = `position:absolute;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px;width:${d}px;height:${d}px;border-radius:50%;background:rgba(255,255,255,.28);transform:scale(0);pointer-events:none;animation:ripple .55s ease-out forwards`;
+    const prevPos = getComputedStyle(b).position;
+    if (prevPos === "static") b.style.position = "relative";
+    b.style.overflow = "hidden";
+    b.appendChild(rip);
+    setTimeout(() => rip.remove(), 600);
+  });
+
 })();
