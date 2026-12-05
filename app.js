@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-10";
+  const SEA_BUILD = "20261205-11";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -411,8 +411,11 @@
         </div>
       </div>`;
     }
-    const resPicker = kind === "video" ? `<div class="gen-res" role="group" aria-label="Video resolution">
+    const durSec = m.duration || 8;
+    const resPicker = kind === "video" ? `<div class="gen-res" role="group" aria-label="Video options">
       ${["480", "720", "1080"].map((r) => `<button class="gen-res-btn${(m.resolution || "720") === r ? " active" : ""}" data-res="${r}" data-act="res">${r}p</button>`).join("")}
+      <span class="gen-res-sep"></span>
+      ${[4, 8, 12].map((s) => `<button class="gen-res-btn${durSec === s ? " active" : ""}" data-dur="${s}" data-act="dur">${s}s</button>`).join("")}
     </div>` : "";
     const mediaHtml = kind === "video"
       ? `<div class="gen-stage media"><video class="gen-media" src="${escapeAttr(m.mediaUrl)}" controls playsinline preload="metadata" poster="${escapeAttr(m.posterUrl || "")}"></video>
@@ -421,7 +424,7 @@
           <div class="gen-sea-watermark">SEA AI</div></div>`;
     return `<div class="gen-card done">
       <div class="gen-top"><span class="gen-badge">${kind === "video" ? MEDIA_IC.video : MEDIA_IC.image}${kindLabel}</span>
-        <span class="gen-meta">${kind === "video" ? ((m.resolution || "720") + "p") : "1024×1024"}</span></div>
+        <span class="gen-meta">${kind === "video" ? ((m.resolution || "720") + "p · " + (m.duration || 8) + "s") : "1024×1024"}</span></div>
       ${mediaHtml}
       <div class="gen-prompt">${escapeHtml(m.prompt || "")}</div>
       <div class="gen-actions">
@@ -441,17 +444,22 @@
         if (act === "download") {
           await downloadMedia(m, btn);
         } else if (act === "regen") {
-          if (m.type === "video") handleVideo(m.prompt, m.resolution || "720", true);
+          if (m.type === "video") handleVideo(m.prompt, m.resolution || "720", m.duration || 8, true);
           else handleImagine(m.prompt, true);
         } else if (act === "retry") {
-          if (m.type === "video") handleVideo(m.prompt, m.resolution || "720", true);
+          if (m.type === "video") handleVideo(m.prompt, m.resolution || "720", m.duration || 8, true);
           else handleImagine(m.prompt, true);
         } else if (act === "full") {
           if (m.mediaUrl) openViewer(m.mediaUrl);
         } else if (act === "res") {
           const res = btn.dataset.res;
           if (res && res !== String(m.resolution || "720")) {
-            handleVideo(m.prompt, res, true);
+            handleVideo(m.prompt, res, m.duration || 8, true);
+          }
+        } else if (act === "dur") {
+          const dur = parseInt(btn.dataset.dur, 10);
+          if (dur && dur !== (m.duration || 8)) {
+            handleVideo(m.prompt, m.resolution || "720", dur, true);
           }
         }
       });
@@ -713,14 +721,8 @@
   const VIDEO_RES = { "480": { w: 854, h: 480 }, "720": { w: 1280, h: 720 }, "1080": { w: 1920, h: 1080 } };
 
   async function generateVideoFrames(prompt, count, width, height, onProgress) {
+    // FREE-LIMIT friendly: only 1 AI frame required. Extra frames only if instant success.
     const frames = [];
-    const seeds = Array.from({ length: count }, () => Math.floor(Math.random() * 999999));
-    const variants = [
-      prompt,
-      `${prompt}, slight camera push in, cinematic`,
-      `${prompt}, gentle motion, dynamic angle`,
-      `${prompt}, soft light shift, film still`,
-    ];
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const loadOne = (src, cross) => new Promise((resolve, reject) => {
       const img = new Image();
@@ -731,70 +733,51 @@
     });
     const say = (msg) => { try { onProgress && onProgress(msg); } catch (_) {} };
 
-    for (let i = 0; i < count; i++) {
-      say(`Painting frame ${i + 1} of ${count}…`);
-      const p = variants[i % variants.length];
-      const seed = seeds[i];
+    const tryFetch = async (p, seed) => {
       const proxy = `/api/image?prompt=${encodeURIComponent(p)}&seed=${seed}`;
       const direct = `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=${Math.min(width, 1024)}&height=${Math.min(height, 1024)}&nologo=true&seed=${seed}&model=flux`;
-      let img = null;
-      for (const [src, cross, delay] of [[proxy, false, 0], [proxy, false, 20000], [direct, true, 30000]]) {
+      // proxy first, short retry, then direct — NO long 46s waits
+      for (const [src, cross, delay] of [[proxy, false, 0], [proxy, false, 8000], [direct, true, 8000]]) {
         if (delay) await sleep(delay);
-        try { img = await loadOne(src, cross); break; }
-        catch (_) { /* next */ }
+        try { return await loadOne(src, cross); } catch (_) {}
       }
-      if (img) frames.push(img);
-      // first frame is mandatory; later frames optional (free-limit friendly)
-      if (!img && frames.length === 0) {
-        if (i === count - 1) throw new Error("could not generate any frame");
-        continue;
-      }
-      if (i < count - 1 && frames.length < count) await sleep(46000);
+      return null;
+    };
+
+    say("Painting scene…");
+    const seed1 = Math.floor(Math.random() * 999999);
+    const img1 = await tryFetch(prompt, seed1);
+    if (!img1) throw new Error("could not generate frame");
+    frames.push(img1);
+
+    // Optional 2nd frame for crossfade — only if free limit allows (instant fail → skip, no long wait)
+    if (count >= 2) {
+      say("Adding motion frame…");
+      const seed2 = Math.floor(Math.random() * 999999);
+      // tiny delay only (not full 45s) — if rate-limited, we keep 1 frame and still make full-length video
+      await sleep(1500);
+      const img2 = await tryFetch(`${prompt}, cinematic lighting, dynamic angle`, seed2);
+      if (img2) frames.push(img2);
     }
-    if (!frames.length) throw new Error("no frames");
+
     say("Animating SEA AI motion…");
     return frames;
   }
 
-  function drawBrandedFrame(ctx, img, w, h) {
-    // cover-fit
+  function drawCover(ctx, img, w, h, scale, panX, panY) {
+    scale = scale || 1;
+    panX = panX || 0;
+    panY = panY || 0;
+    const dw = w * scale;
+    const dh = h * scale;
+    const dx = (w - dw) / 2 + panX * (w * 0.08);
+    const dy = (h - dh) / 2 + panY * (h * 0.06);
     const ir = img.naturalWidth / img.naturalHeight;
-    const cr = w / h;
-    let dw, dh, dx, dy;
-    if (ir > cr) { dh = h; dw = h * ir; dx = (w - dw) / 2; dy = 0; }
-    else { dw = w; dh = w / ir; dx = 0; dy = (h - dh) / 2; }
-    ctx.drawImage(img, dx, dy, dw, dh);
-    // SEA AI watermark chip
-    const fs = Math.max(18, Math.round(h * 0.035));
-    const txt = "SEA AI";
-    ctx.font = `800 ${fs}px Inter, Sora, system-ui, sans-serif`;
-    const tw = ctx.measureText(txt).width;
-    const chipW = tw + fs * 1.2;
-    const chipH = fs * 1.55;
-    const padX = Math.round(w * 0.03);
-    const padY = Math.round(h * 0.04);
-    const cx = w - padX - chipW;
-    const cy = h - padY - chipH;
-    const r = chipH / 2;
-    ctx.beginPath();
-    ctx.moveTo(cx + r, cy);
-    ctx.arcTo(cx + chipW, cy, cx + chipW, cy + chipH, r);
-    ctx.arcTo(cx + chipW, cy + chipH, cx, cy + chipH, r);
-    ctx.arcTo(cx, cy + chipH, cx, cy, r);
-    ctx.arcTo(cx, cy, cx + chipW, cy, r);
-    ctx.closePath();
-    const g2 = ctx.createLinearGradient(cx, cy, cx + chipW, cy + chipH);
-    g2.addColorStop(0, "#22d3ee");
-    g2.addColorStop(0.5, "#a855f7");
-    g2.addColorStop(1, "#ec4899");
-    ctx.fillStyle = g2;
-    ctx.globalAlpha = 0.92;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "#041018";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(txt, cx + chipW / 2, cy + chipH / 2 + 1);
+    const cr = dw / dh;
+    let iw, ih, ix, iy;
+    if (ir > cr) { ih = dh; iw = dh * ir; ix = (dw - iw) / 2; iy = 0; }
+    else { iw = dw; ih = dw / ir; ix = 0; iy = (dh - ih) / 2; }
+    ctx.drawImage(img, ix + dx, iy + dy, iw, ih);
   }
 
   function drawWatermarkOnly(ctx, w, h) {
@@ -830,7 +813,8 @@
     ctx.fillText(txt, cx + chipW / 2, cy + chipH / 2 + 1);
   }
 
-  function recordCanvasVideo(canvas, frames, msPerFrame) {
+  // Record a FULL-duration clip (durationSec) from 1–2 frames via cinematic Ken Burns.
+  function recordCanvasVideo(canvas, frames, durationSec) {
     return new Promise((resolve, reject) => {
       const stream = canvas.captureStream(30);
       const mimeCandidates = [
@@ -849,52 +833,60 @@
         const blob = new Blob(chunks, { type: mime });
         resolve({ blob, mime });
       };
+
       const ctx = canvas.getContext("2d");
       const n = frames.length;
+      const totalMs = Math.max(2000, Math.round(durationSec * 1000));
+      const half = totalMs / 2;
+      const W = canvas.width;
+      const H = canvas.height;
       let start = null;
       rec.start(250);
-      // single frame → Ken Burns zoom-pan so a clip still exists
-      const singleShot = n === 1;
-      const singleMs = 3200;
+
+      const ease = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
       const step = (ts) => {
         if (start === null) start = ts;
         const elapsed = ts - start;
-        if (singleShot) {
-          const t = Math.min(1, elapsed / singleMs);
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.save();
-          const scale = 1.05 + t * 0.12;
-          const dw = canvas.width * scale;
-          const dh = canvas.height * scale;
-          const dx = (canvas.width - dw) * (t * 0.6);
-          const dy = (canvas.height - dh) * 0.4;
-          // cover draw with zoom
-          const img = frames[0];
-          const ir = img.naturalWidth / img.naturalHeight;
-          const cr = dw / dh;
-          let iw, ih, ix, iy;
-          if (ir > cr) { ih = dh; iw = dh * ir; ix = (dw - iw) / 2; iy = 0; }
-          else { iw = dw; ih = dw / ir; ix = 0; iy = (dh - ih) / 2; }
-          ctx.drawImage(img, ix + dx, iy + dy, iw, ih);
-          ctx.restore();
-          drawWatermarkOnly(ctx, canvas.width, canvas.height);
-          if (elapsed < singleMs) requestAnimationFrame(step);
-          else setTimeout(() => { try { rec.stop(); } catch (_) { reject(new Error("stop failed")); } }, 200);
-          return;
+        const t = Math.min(1, elapsed / totalMs);
+        ctx.clearRect(0, 0, W, H);
+
+        if (n === 1) {
+          // Full-length Ken Burns: slow zoom-in + gentle drift for the whole duration
+          const e = ease(t);
+          const scale = 1.04 + e * 0.16;
+          const panX = Math.sin(t * Math.PI) * 0.55;
+          const panY = (0.5 - t) * 0.35;
+          drawCover(ctx, frames[0], W, H, scale, panX, panY);
+          // soft cinematic vignette
+          const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.85);
+          vg.addColorStop(0, "rgba(0,0,0,0)");
+          vg.addColorStop(1, "rgba(0,0,0," + (0.22 + 0.08 * Math.sin(t * Math.PI * 2)) + ")");
+          ctx.fillStyle = vg;
+          ctx.fillRect(0, 0, W, H);
+        } else {
+          // 2 frames: first half frame A with zoom, second half crossfade → frame B
+          if (elapsed < half) {
+            const lt = elapsed / half;
+            const e = ease(lt);
+            drawCover(ctx, frames[0], W, H, 1.04 + e * 0.1, Math.sin(lt * Math.PI) * 0.3, 0);
+          } else {
+            const lt = (elapsed - half) / half;
+            const e = ease(lt);
+            // crossfade zone at start of second half
+            const fade = Math.min(1, lt / 0.25);
+            if (fade < 1) {
+              drawCover(ctx, frames[0], W, H, 1.14, 0.3, 0);
+              ctx.globalAlpha = fade;
+            }
+            drawCover(ctx, frames[1], W, H, 1.04 + e * 0.12, -Math.sin(lt * Math.PI) * 0.35, 0);
+            ctx.globalAlpha = 1;
+          }
         }
-        const rawIdx = Math.min(n - 1, Math.floor(elapsed / msPerFrame));
-        const localT = (elapsed % msPerFrame) / msPerFrame;
-        const nextIdx = Math.min(n - 1, rawIdx + 1);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        drawBrandedFrame(ctx, frames[rawIdx], canvas.width, canvas.height);
-        if (rawIdx < n - 1 && localT > 0.55) {
-          const a = (localT - 0.55) / 0.45;
-          ctx.globalAlpha = a;
-          drawBrandedFrame(ctx, frames[nextIdx], canvas.width, canvas.height);
-          ctx.globalAlpha = 1;
-        }
-        const total = (n - 1) * msPerFrame + msPerFrame;
-        if (elapsed < total) {
+
+        drawWatermarkOnly(ctx, W, H);
+
+        if (elapsed < totalMs) {
           requestAnimationFrame(step);
         } else {
           setTimeout(() => { try { rec.stop(); } catch (_) { reject(new Error("stop failed")); } }, 200);
@@ -904,10 +896,30 @@
     });
   }
 
-  async function handleVideo(prompt, resolution, isRegen) {
+  function parseVideoDuration(prompt, fallback) {
+    const t = String(prompt || "");
+    const m = t.match(/\b(\d{1,2})\s*(?:s\b|sec\b|secs\b|seconds?\b)/i);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (n >= 2 && n <= 30) return n;
+    }
+    return fallback || 8;
+  }
+
+  async function handleVideo(prompt, resolution, duration, isRegen) {
     const c = currentChat();
     if (!c) return;
+    // support old call signature handleVideo(prompt, res, isRegen)
+    if (typeof duration === "boolean") { isRegen = duration; duration = 8; }
     const res = VIDEO_RES[resolution] ? resolution : "720";
+    const dur = Math.min(30, Math.max(2, parseInt(duration, 10) || parseVideoDuration(prompt, 8)));
+
+    // strip duration words from the visual prompt shown/used for frames
+    const scenePrompt = String(prompt || "cinematic scene")
+      .replace(/\b\d{1,2}\s*(?:s\b|sec\b|secs\b|second\b|seconds\b)\b/ig, " ")
+      .replace(/\s+/g, " ")
+      .trim() || "cinematic scene";
+
     let msg;
     if (isRegen) {
       for (let i = c.messages.length - 1; i >= 0; i--) {
@@ -916,14 +928,15 @@
     }
     if (!msg) {
       msg = {
-        role: "assistant", type: "video", prompt, resolution: res, ts: Date.now(),
+        role: "assistant", type: "video", prompt: scenePrompt, resolution: res, duration: dur, ts: Date.now(),
         mediaUrl: "", mediaLoading: true, mediaError: false,
       };
       pushMediaNode(msg);
-      bumpStat("image", 0); // count media gen
+      bumpStat("image", 0);
     } else {
-      msg.prompt = prompt;
+      msg.prompt = scenePrompt;
       msg.resolution = res;
+      msg.duration = dur;
       msg.mediaUrl = "";
       msg.mediaLoading = true;
       msg.mediaError = false;
@@ -941,13 +954,14 @@
         if (card) card.innerHTML = `<div class="gen-step on">${escapeHtml(label)}</div>`;
       };
       onProgress("Composing scene…");
-      const frames = await generateVideoFrames(prompt, 3, cw, ch, onProgress);
+      // 1 required frame + optional 2nd — never blocks on 45s free limit
+      const frames = await generateVideoFrames(scenePrompt, 2, cw, ch, onProgress);
       const canvas = document.createElement("canvas");
       canvas.width = cw;
       canvas.height = ch;
-      const { blob } = await recordCanvasVideo(canvas, frames, 900);
+      onProgress(`Animating ${dur}s SEA AI clip…`);
+      const { blob } = await recordCanvasVideo(canvas, frames, dur);
       const url = URL.createObjectURL(blob);
-      // cleanup previous blob url
       if (msg.mediaUrl && msg.mediaUrl.startsWith("blob:")) {
         try { URL.revokeObjectURL(msg.mediaUrl); } catch (_) {}
       }
@@ -955,10 +969,11 @@
       msg.mediaError = false;
       msg.mediaUrl = url;
       msg.resolution = res;
+      msg.duration = dur;
       save();
       refreshMediaNode(msg);
       speakIfOn("Here's the video you asked for.");
-      toast(`SEA AI video ready — ${res}p`, "ok");
+      toast(`SEA AI video ready — ${res}p · ${dur}s`, "ok");
     } catch (e) {
       console.error(e);
       msg.mediaLoading = false;
@@ -974,11 +989,15 @@
     const t = String(raw || "").trim();
     if (!t) return null;
 
+    // duration from full text: "8 second", "12s", "10 sec"
+    const durMatch = t.match(/\b(\d{1,2})\s*(?:s\b|sec\b|secs\b|seconds?\b)/i);
+    const duration = durMatch ? Math.min(30, Math.max(2, parseInt(durMatch[1], 10))) : 8;
+
     // explicit slash commands
     let m = t.match(/(?:^|\s)\/imagine\s+([\s\S]+)/i);
-    if (m) return { type: "image", prompt: m[1].trim() };
+    if (m) return { type: "image", prompt: m[1].trim(), duration };
     m = t.match(/(?:^|\s)\/video\s+([\s\S]+)/i);
-    if (m) return { type: "video", prompt: m[1].trim() };
+    if (m) return { type: "video", prompt: m[1].trim(), duration };
 
     // Roman-English + English make-verbs (bnao / banao / bna / bana / make …)
     const VERB = String.raw`(?:banao|bnao|bana\s+do|bna\s+do|bana\s+de|bna\s+de|bnado|bnana|banana|bnane|bana\s+ke|bana\s+ker|bana\s+kar|bana\s+raha|bana\s+rahi|bana|bna|make|creates?|generate|draw|chahiye)`;
@@ -1025,7 +1044,7 @@
         if (re.test(t)) {
           const rest = restAfter(re);
           const prompt = cleanPrompt(rest, "cinematic scene");
-          return { type: "video", prompt };
+          return { type: "video", prompt, duration };
         }
       }
       // video word alone with a make-verb anywhere (e.g. "jis ka video bnao …")
@@ -1052,7 +1071,7 @@
         if (re.test(t)) {
           const rest = restAfter(re);
           const prompt = cleanPrompt(rest, "beautiful artwork");
-          return { type: "image", prompt };
+          return { type: "image", prompt, duration };
         }
       }
       if (new RegExp(String.raw`\b${VERB}\b`, "i").test(t)) {
@@ -1937,8 +1956,9 @@ print("POWERED BY SEA")`,
         scrollBottom();
       }
       save();
-      if (mediaIntent.type === "video") handleVideo(mediaIntent.prompt, "720", false);
-      else handleImagine(mediaIntent.prompt, false);
+      if (mediaIntent.type === "video") {
+        handleVideo(mediaIntent.prompt, "720", mediaIntent.duration || 8, false);
+      } else handleImagine(mediaIntent.prompt, false);
       clearAttachment();
       input.focus();
       return;
@@ -2204,7 +2224,7 @@ print("POWERED BY SEA")`,
       c.messages.forEach((m) => {
         const who = m.role === "user" ? "You" : "SEA AI";
         if (m.type === "image") content += `[${who}] Image: ${m.prompt || ""}\n\n`;
-        else if (m.type === "video") content += `[${who}] Video: ${m.prompt || ""} (${m.resolution || "720"}p)\n\n`;
+        else if (m.type === "video") content += `[${who}] Video: ${m.prompt || ""} (${m.resolution || "720"}p · ${m.duration || 8}s)\n\n`;
         else content += `[${who}]\n${m.content}\n\n`;
       });
       content += "— POWERED BY SEA —\n";

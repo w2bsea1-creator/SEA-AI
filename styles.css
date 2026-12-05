@@ -1314,3 +1314,5 @@ h3 .ic{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--a1) 50%,transparent))}
   .gen-res{margin-left:0;width:100%;justify-content:flex-end}
   .gen-orb{width:52px;height:52px}
 }
+
+.gen-res-sep{width:1px;height:18px;background:rgba(255,255,255,.15);align-self:center;margin:0 2px}
