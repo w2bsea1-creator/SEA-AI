@@ -388,7 +388,7 @@
     const kindLabel = kind === "video" ? "SEA AI VIDEO" : "SEA AI IMAGE";
     if (m.mediaLoading) {
       const steps = kind === "video"
-        ? ["Composing scene…", "Painting frames…", "Animating motion…", "Finalizing SEA AI clip…"]
+        ? ["Composing scene…", "Painting frame 1…", "Painting frame 2…", "Animating SEA AI motion…"]
         : ["Composing prompt…", "Painting pixels…", "Adding light & detail…", "Finalizing SEA AI artwork…"];
       return `<div class="gen-card loading">
         <div class="gen-top"><span class="gen-badge">${MEDIA_IC.spark}${kindLabel}</span><span class="gen-live">LIVE</span></div>
@@ -648,32 +648,64 @@
     }
 
     const urls = buildImageUrl(prompt);
-    let triedDirect = false;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-    const finish = async (src, cross) => {
-      try {
-        const img = await preloadImage(src, cross);
-        const branded = brandImageToDataURL(img);
-        msg.mediaLoading = false;
-        msg.mediaError = false;
-        msg.mediaUrl = branded;
-        save();
-        refreshMediaNode(msg);
-        speakIfOn("Here's the image you asked for.");
-      } catch (e) {
-        if (!triedDirect) {
-          triedDirect = true;
-          finish(urls.direct, true);
-          return;
-        }
-        msg.mediaLoading = false;
-        msg.mediaError = true;
-        save();
-        refreshMediaNode(msg);
-        toast("Image generation failed — try again", "err");
+    const tryOnce = (src, cross) => new Promise((resolve, reject) => {
+      const img = new Image();
+      if (cross) img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("load"));
+      // detect JSON error bodies (402 FREE_LIMIT etc.) via fetch when same-origin
+      if (!cross && src.startsWith("/")) {
+        fetch(src).then(async (r) => {
+          const ct = r.headers.get("content-type") || "";
+          if (!r.ok || ct.includes("application/json")) {
+            let msgErr = "rate";
+            try { const j = await r.json(); msgErr = (j.error && (j.error.code || j.error.message)) || "err"; } catch (_) {}
+            reject(new Error(msgErr));
+            return;
+          }
+          const blob = await r.blob();
+          const url = URL.createObjectURL(blob);
+          const im = new Image();
+          im.onload = () => { resolve(im); };
+          im.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
+          im.src = url;
+        }).catch(reject);
+      } else {
+        img.src = src;
       }
+    });
+
+    const finish = async () => {
+      const attempts = [
+        [urls.proxy, false, 0],
+        [urls.proxy, false, 12000],   // FREE_LIMIT ~45s window — wait and retry proxy
+        [urls.direct, true, 20000],
+        [urls.proxy, false, 45000],
+      ];
+      for (const [src, cross, delay] of attempts) {
+        if (delay) await sleep(delay);
+        if (!msg.mediaLoading) return; // cancelled/regenerated
+        try {
+          const img = await tryOnce(src, cross);
+          const branded = brandImageToDataURL(img);
+          msg.mediaLoading = false;
+          msg.mediaError = false;
+          msg.mediaUrl = branded;
+          save();
+          refreshMediaNode(msg);
+          speakIfOn("Here's the image you asked for.");
+          return;
+        } catch (_) { /* next attempt */ }
+      }
+      msg.mediaLoading = false;
+      msg.mediaError = true;
+      save();
+      refreshMediaNode(msg);
+      toast("Image generation failed — try again in a moment", "err");
     };
-    finish(urls.proxy, false);
+    finish();
   }
 
   /* ---------- Video generation (frame-animated SEA AI clip) ---------- */
@@ -691,18 +723,30 @@
       `${prompt}, subtle movement, detailed`,
       `${prompt}, final frame, high detail`,
     ];
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const loadOne = (src, cross) => new Promise((resolve, reject) => {
+      const img = new Image();
+      if (cross) img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("load"));
+      img.src = src;
+    });
     for (let i = 0; i < count; i++) {
       const p = variants[i % variants.length];
       const seed = seeds[i];
       const proxy = `/api/image?prompt=${encodeURIComponent(p)}&seed=${seed}`;
       const direct = `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=${Math.min(width, 1024)}&height=${Math.min(height, 1024)}&nologo=true&seed=${seed}&model=flux`;
       let img = null;
-      try { img = await preloadImage(proxy, false); }
-      catch (_) {
-        try { img = await preloadImage(direct, true); }
-        catch (e) { throw new Error("frame " + (i + 1) + " failed"); }
+      let lastErr = null;
+      for (const [src, cross, delay] of [[proxy, false, 0], [proxy, false, 46000], [direct, true, 46000]]) {
+        if (delay) await sleep(delay);
+        try { img = await loadOne(src, cross); break; }
+        catch (e) { lastErr = e; }
       }
+      if (!img) throw new Error("frame " + (i + 1) + " failed" + (lastErr ? ": " + lastErr.message : ""));
       frames.push(img);
+      // pace frames against 1/45s free limit (only if more remain)
+      if (i < count - 1) await sleep(46000);
     }
     return frames;
   }
@@ -830,7 +874,7 @@
       // keep canvas reasonable on low-end devices
       const cw = Math.min(w, 1920);
       const ch = Math.min(h, 1080);
-      const frames = await generateVideoFrames(prompt, 6, cw, ch);
+      const frames = await generateVideoFrames(prompt, 4, cw, ch);
       const canvas = document.createElement("canvas");
       canvas.width = cw;
       canvas.height = ch;
