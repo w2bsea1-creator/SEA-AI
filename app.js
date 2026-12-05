@@ -711,17 +711,14 @@
   /* ---------- Video generation (frame-animated SEA AI clip) ---------- */
   const VIDEO_RES = { "480": { w: 854, h: 480 }, "720": { w: 1280, h: 720 }, "1080": { w: 1920, h: 1080 } };
 
-  async function generateVideoFrames(prompt, count, width, height) {
+  async function generateVideoFrames(prompt, count, width, height, onProgress) {
     const frames = [];
     const seeds = Array.from({ length: count }, () => Math.floor(Math.random() * 999999));
-    // slight prompt variants for motion feel
     const variants = [
       prompt,
       `${prompt}, slight camera push in, cinematic`,
       `${prompt}, gentle motion, dynamic angle`,
       `${prompt}, soft light shift, film still`,
-      `${prompt}, subtle movement, detailed`,
-      `${prompt}, final frame, high detail`,
     ];
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const loadOne = (src, cross) => new Promise((resolve, reject) => {
@@ -731,23 +728,30 @@
       img.onerror = () => reject(new Error("load"));
       img.src = src;
     });
+    const say = (msg) => { try { onProgress && onProgress(msg); } catch (_) {} };
+
     for (let i = 0; i < count; i++) {
+      say(`Painting frame ${i + 1} of ${count}…`);
       const p = variants[i % variants.length];
       const seed = seeds[i];
       const proxy = `/api/image?prompt=${encodeURIComponent(p)}&seed=${seed}`;
       const direct = `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=${Math.min(width, 1024)}&height=${Math.min(height, 1024)}&nologo=true&seed=${seed}&model=flux`;
       let img = null;
-      let lastErr = null;
-      for (const [src, cross, delay] of [[proxy, false, 0], [proxy, false, 46000], [direct, true, 46000]]) {
+      for (const [src, cross, delay] of [[proxy, false, 0], [proxy, false, 20000], [direct, true, 30000]]) {
         if (delay) await sleep(delay);
         try { img = await loadOne(src, cross); break; }
-        catch (e) { lastErr = e; }
+        catch (_) { /* next */ }
       }
-      if (!img) throw new Error("frame " + (i + 1) + " failed" + (lastErr ? ": " + lastErr.message : ""));
-      frames.push(img);
-      // pace frames against 1/45s free limit (only if more remain)
-      if (i < count - 1) await sleep(46000);
+      if (img) frames.push(img);
+      // first frame is mandatory; later frames optional (free-limit friendly)
+      if (!img && frames.length === 0) {
+        if (i === count - 1) throw new Error("could not generate any frame");
+        continue;
+      }
+      if (i < count - 1 && frames.length < count) await sleep(46000);
     }
+    if (!frames.length) throw new Error("no frames");
+    say("Animating SEA AI motion…");
     return frames;
   }
 
@@ -760,6 +764,39 @@
     else { dw = w; dh = w / ir; dx = 0; dy = (h - dh) / 2; }
     ctx.drawImage(img, dx, dy, dw, dh);
     // SEA AI watermark chip
+    const fs = Math.max(18, Math.round(h * 0.035));
+    const txt = "SEA AI";
+    ctx.font = `800 ${fs}px Inter, Sora, system-ui, sans-serif`;
+    const tw = ctx.measureText(txt).width;
+    const chipW = tw + fs * 1.2;
+    const chipH = fs * 1.55;
+    const padX = Math.round(w * 0.03);
+    const padY = Math.round(h * 0.04);
+    const cx = w - padX - chipW;
+    const cy = h - padY - chipH;
+    const r = chipH / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + r, cy);
+    ctx.arcTo(cx + chipW, cy, cx + chipW, cy + chipH, r);
+    ctx.arcTo(cx + chipW, cy + chipH, cx, cy + chipH, r);
+    ctx.arcTo(cx, cy + chipH, cx, cy, r);
+    ctx.arcTo(cx, cy, cx + chipW, cy, r);
+    ctx.closePath();
+    const g2 = ctx.createLinearGradient(cx, cy, cx + chipW, cy + chipH);
+    g2.addColorStop(0, "#22d3ee");
+    g2.addColorStop(0.5, "#a855f7");
+    g2.addColorStop(1, "#ec4899");
+    ctx.fillStyle = g2;
+    ctx.globalAlpha = 0.92;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#041018";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(txt, cx + chipW / 2, cy + chipH / 2 + 1);
+  }
+
+  function drawWatermarkOnly(ctx, w, h) {
     const fs = Math.max(18, Math.round(h * 0.035));
     const txt = "SEA AI";
     ctx.font = `800 ${fs}px Inter, Sora, system-ui, sans-serif`;
@@ -813,12 +850,37 @@
       };
       const ctx = canvas.getContext("2d");
       const n = frames.length;
-      let idx = 0;
       let start = null;
       rec.start(250);
+      // single frame → Ken Burns zoom-pan so a clip still exists
+      const singleShot = n === 1;
+      const singleMs = 3200;
       const step = (ts) => {
         if (start === null) start = ts;
         const elapsed = ts - start;
+        if (singleShot) {
+          const t = Math.min(1, elapsed / singleMs);
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.save();
+          const scale = 1.05 + t * 0.12;
+          const dw = canvas.width * scale;
+          const dh = canvas.height * scale;
+          const dx = (canvas.width - dw) * (t * 0.6);
+          const dy = (canvas.height - dh) * 0.4;
+          // cover draw with zoom
+          const img = frames[0];
+          const ir = img.naturalWidth / img.naturalHeight;
+          const cr = dw / dh;
+          let iw, ih, ix, iy;
+          if (ir > cr) { ih = dh; iw = dh * ir; ix = (dw - iw) / 2; iy = 0; }
+          else { iw = dw; ih = dw / ir; ix = 0; iy = (dh - ih) / 2; }
+          ctx.drawImage(img, ix + dx, iy + dy, iw, ih);
+          ctx.restore();
+          drawWatermarkOnly(ctx, canvas.width, canvas.height);
+          if (elapsed < singleMs) requestAnimationFrame(step);
+          else setTimeout(() => { try { rec.stop(); } catch (_) { reject(new Error("stop failed")); } }, 200);
+          return;
+        }
         const rawIdx = Math.min(n - 1, Math.floor(elapsed / msPerFrame));
         const localT = (elapsed % msPerFrame) / msPerFrame;
         const nextIdx = Math.min(n - 1, rawIdx + 1);
@@ -871,10 +933,14 @@
 
     try {
       const { w, h } = VIDEO_RES[res];
-      // keep canvas reasonable on low-end devices
       const cw = Math.min(w, 1920);
       const ch = Math.min(h, 1080);
-      const frames = await generateVideoFrames(prompt, 4, cw, ch);
+      const onProgress = (label) => {
+        const card = messagesEl.querySelector(".msg:last-child .gen-card.loading .gen-steps");
+        if (card) card.innerHTML = `<div class="gen-step on">${escapeHtml(label)}</div>`;
+      };
+      onProgress("Composing scene…");
+      const frames = await generateVideoFrames(prompt, 3, cw, ch, onProgress);
       const canvas = document.createElement("canvas");
       canvas.width = cw;
       canvas.height = ch;
@@ -913,82 +979,86 @@
     m = t.match(/(?:^|\s)\/video\s+([\s\S]+)/i);
     if (m) return { type: "video", prompt: m[1].trim() };
 
-    const hasVideo = /\b(video|clip|reel|film|animation)\b/i.test(t);
-    const hasImage = /\b(image|picture|photo|pic|tasveer|taasweer|drawing|draw|artwork|wallpaper)\b/i.test(t);
+    // Roman-English + English make-verbs (bnao / banao / bna / bana / make …)
+    const VERB = String.raw`(?:banao|bnao|bana\s+do|bna\s+do|bana\s+de|bna\s+de|bnado|bnana|banana|bnane|bana\s+ke|bana\s+ker|bana\s+kar|bana\s+raha|bana\s+rahi|bana|bna|make|creates?|generate|draw|chahiye)`;
+    const MV = String.raw`(?:video|clip|reel|film|animation)`;
+    const MI = String.raw`(?:image|picture|photo|pic|artwork|wallpaper|draw|drawing|sketch|paint|tasveer|taasweer)`;
+
+    const hasVideo = new RegExp(String.raw`\b${MV}\b`, "i").test(t);
+    const hasImage = new RegExp(String.raw`\b${MI}\b`, "i").test(t);
     if (!hasVideo && !hasImage) return null;
-    // Don't hijack pure Q&A that merely mentions image/video (e.g. "what is an image")
-    const questionOnly = /^(what|why|who|when|where|which|how|explain|define|tell me|kya|kaisa|kaise|kaun|kab|kyun)\b/i.test(t) && !/\b(banao|bana|bana\s+do|make|create|generate|draw|chahiye|start)\b/i.test(t);
-    if (questionOnly) return null;
 
-    // video wins if both mentioned with video action
-    const videoAction = /\b(banao|bana|bana\s+do|banana|bana\s+ke|make|creates?|generate|generate\s+kar|do|chahiye|want|need|start|shuru)\b/i;
-    const imageAction = /\b(banao|bana|bana\s+do|banana|bana\s+ke|make|creates?|generate|draw|draw\s+kar|chahiye|want|need)\b/i;
+    // Pure knowledge questions stay in chat (unless imperative starts the sentence)
+    const qStart = /^(what|why|who|when|where|which|how|explain|define|tell me|kya|kaisa|kaise|kaun|kab|kyun)\b/i.test(t);
+    const imperativeStart = /^(?:please\s+|plz\s+|yr\s+|yaar\s+|bhai\s+)?(?:make|create|generate|draw|banao|bnao|bana|bna|bnado|video|image|picture|photo|clip)\b/i.test(t);
+    if (qStart && !imperativeStart) return null;
 
-    function stripCommand(s) {
-      return s
+    function restAfter(re) {
+      const mm = t.match(re);
+      if (!mm) return null;
+      const idx = mm.index + mm[0].length;
+      return t.slice(idx).replace(/^[\s:,\-–—]+/, "").replace(/\s+/g, " ").trim();
+    }
+
+    function cleanPrompt(s, fallback) {
+      let p = String(s || "")
         .replace(/(?:^|\s)\/(?:imagine|video)\s+/ig, " ")
-        .replace(/\b(?:please|plz|yar|yaar|yr|bhai|bro|ek|a|an|the)\b/ig, " ")
-        .replace(/\b(?:banao|bana\s+do|bana\s+ke|bana|banana|make|create|creates|generate|generate\s+kar|draw|drawing|chahiye|want|need|for\s+me|mera|meri|mere)\b/ig, " ")
-        .replace(/\b(?:image|picture|photo|pic|video|clip|reel|film|tasveer|taasweer|artwork|wallpaper)\b/ig, " ")
-        .replace(/\b(?:of|about|main|me|mein|wala|wali|kar|ke|ki|ka|say|se|ko|hai|haye|ho|raha|rahi|rahe|do|doon|karo|karna|karni|chahiye|want|need|for|my|mera|meri|mere|ye|wo|yeh|wala|wali)\b/ig, " ")
+        .replace(new RegExp(String.raw`\b(?:please|plz|yar|yaar|yr|bhai|bro)\b`, "ig"), " ")
+        .replace(new RegExp(String.raw`\b(?:${VERB})\b`, "ig"), " ")
+        .replace(new RegExp(String.raw`\b(?:${MV}|${MI})\b`, "ig"), " ")
+        .replace(/\b(?:of|about|for|my|me|mera|meri|mere|ek|a|an|the|say|ke|ki|ka|jis|jo|ho|hai|haye|raha|rahi|rahe|ye|wo|yeh|main|me|mein|wala|wali|kro|kar|ker)\b/ig, " ")
         .replace(/\s+/g, " ")
         .trim();
+      return p.length >= 2 ? p : fallback;
     }
 
-    // Priority: explicit video request patterns
-    const videoPatterns = [
-      /(?:^|\s)(?:video|clip|reel)\s+(?:banao|bana|bana\s+do|banana|make|create|generate|chahiye)\b[:\s]*([\s\S]*)/i,
-      /(?:^|\s)(?:make|create|generate|start)\s+(?:a\s+|an\s+|the\s+)?(?:video|clip|reel)\b[:\s]*(?:of\s+|about\s+)?([\s\S]*)/i,
-      /(?:^|\s)(?:ka|ki|ke|wala|wali)\s+video\s+(?:banao|bana|bana\s+do|banana)\b[:\s]*([\s\S]*)/i,
-      /(?:^|\s)video\s+(?:main|me|mein|of|about|for)\s+([\s\S]+)/i,
-      /(?:^|\s)(?:yr|yaar|bhai)?\s*video\s+(?:banao|bana|bana\s+do)\b[:\s]*([\s\S]*)/i,
-    ];
-    if (hasVideo && (videoAction.test(t) || videoPatterns.some((p) => p.test(t)))) {
-      let prompt = "";
-      for (let pi = 0; pi < videoPatterns.length; pi++) {
-        const mm = t.match(videoPatterns[pi]);
-        if (mm) {
-          const cap = (mm[1] || "").trim();
-          // light strip for free-form scene sentences (video main …)
-          prompt = (pi === 3) ? cap.replace(/\s+/g, " ").trim() : stripCommand(cap).trim();
-          break;
+    // ---- VIDEO: media+verb, verb+media, video of/main … ----
+    if (hasVideo) {
+      const vPats = [
+        new RegExp(String.raw`(?:^|\s)${MV}\s+${VERB}\b`, "i"),
+        new RegExp(String.raw`(?:^|\s)${VERB}\s+(?:a\s+|an\s+|the\s+|ek\s+)?${MV}\b`, "i"),
+        new RegExp(String.raw`(?:^|\s)(?:\w+\s+){0,3}${MV}\s+(?:of|about|main|me|mein|for)\s+`, "i"),
+        new RegExp(String.raw`(?:^|\s)(?:\w+\s+){0,2}${MV}\s+(?:banana|bnana|bnane|banao|bnao|bana|bna)\b`, "i"),
+      ];
+      for (const re of vPats) {
+        if (re.test(t)) {
+          const rest = restAfter(re);
+          const prompt = cleanPrompt(rest, "cinematic scene");
+          return { type: "video", prompt };
         }
       }
-      if (!prompt) prompt = stripCommand(t);
-      if (prompt.length < 2) prompt = "cinematic scene";
-      return { type: "video", prompt };
-    }
-
-    // Image request patterns
-    const imagePatterns = [
-      /(?:^|\s)(?:image|picture|photo|pic|tasveer|artwork|wallpaper)\s+(?:banao|bana|bana\s+do|banana|make|create|generate|draw|chahiye)\b[:\s]*([\s\S]*)/i,
-      /(?:^|\s)(?:make|create|generate|draw|banao|bana|bana\s+do)\s+(?:an?\s+|the\s+)?(?:image|picture|photo|pic|artwork|drawing|wallpaper)\b[:\s]*(?:of\s+|about\s+)?([\s\S]*)/i,
-      /(?:^|\s)(?:ka|ki|ke|wala|wali)\s+(?:image|picture|photo|tasveer)\s+(?:banao|bana|bana\s+do|banana)\b[:\s]*([\s\S]*)/i,
-      /(?:^|\s)(?:image|picture|photo)\s+(?:of|about|for)\s+([\s\S]+)/i,
-      /(?:^|\s)(?:draw|banao|bana)\s+(?:me\s+|mera\s+|meri\s+)?([\s\S]+)/i,
-    ];
-    if (hasImage && (imageAction.test(t) || imagePatterns.some((p) => p.test(t)))) {
-      let prompt = "";
-      for (const p of imagePatterns) {
-        const mm = t.match(p);
-        if (mm) { prompt = stripCommand(mm[1] || "").trim(); break; }
+      // video word alone with a make-verb anywhere (e.g. "jis ka video bnao …")
+      if (new RegExp(String.raw`\b${VERB}\b`, "i").test(t)) {
+        return { type: "video", prompt: cleanPrompt(t, "cinematic scene") };
       }
-      if (!prompt) prompt = stripCommand(t);
-      if (prompt.length < 2) prompt = "beautiful artwork";
-      // If user only said "image banao" without subject, still generate
-      return { type: "image", prompt };
+      // "video main ye ho …" free-form
+      if (/\b(?:video)\s+(?:main|me|mein)\b/i.test(t)) {
+        const rest = restAfter(/\b(?:video)\s+(?:main|me|mein)\s+/i);
+        return { type: "video", prompt: (rest || cleanPrompt(t, "cinematic scene")) };
+      }
     }
 
-    // "image bana ke say" style — image word + bana nearby
-    if (hasImage && /\bbana\b|\bbanao\b|\bbana\s+do\b/i.test(t)) {
-      const prompt = stripCommand(t) || "beautiful artwork";
-      return { type: "image", prompt };
+    // ---- IMAGE ----
+    if (hasImage) {
+      const iPats = [
+        new RegExp(String.raw`(?:^|\s)${MI}\s+${VERB}\b`, "i"),
+        new RegExp(String.raw`(?:^|\s)${VERB}\s+(?:a\s+|an\s+|the\s+|ek\s+)?${MI}\b`, "i"),
+        new RegExp(String.raw`(?:^|\s)(?:\w+\s+){0,3}${MI}\s+(?:of|about|for|main|me|mein)\s+`, "i"),
+        new RegExp(String.raw`(?:^|\s)(?:\w+\s+){0,2}${MI}\s+(?:banana|bnana|bnane|banao|bnao|bana|bna)\b`, "i"),
+        new RegExp(String.raw`(?:^|\s)(?:draw|sketch|paint)\s+`, "i"),
+      ];
+      for (const re of iPats) {
+        if (re.test(t)) {
+          const rest = restAfter(re);
+          const prompt = cleanPrompt(rest, "beautiful artwork");
+          return { type: "image", prompt };
+        }
+      }
+      if (new RegExp(String.raw`\b${VERB}\b`, "i").test(t)) {
+        return { type: "image", prompt: cleanPrompt(t, "beautiful artwork") };
+      }
     }
-    // "video main ye ho" style
-    if (hasVideo && /\bmain\b|\bme\b|\bmein\b/i.test(t)) {
-      const prompt = stripCommand(t) || "cinematic scene";
-      return { type: "video", prompt };
-    }
+
     return null;
   }
 
