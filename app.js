@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-11";
+  const SEA_BUILD = "20261205-12";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -524,9 +524,13 @@
 
   function buildImageUrl(prompt) {
     const seed = Math.floor(Math.random() * 999999);
+    const hp = hardenMediaPrompt(prompt);
+    const neg = mediaNegPrompt(prompt);
+    const negQ = neg ? `&negative_prompt=${encodeURIComponent(neg)}` : "";
+    const negQ2 = neg ? `&neg=${encodeURIComponent(neg)}` : "";
     return {
-      proxy: `/api/image?prompt=${encodeURIComponent(prompt)}&seed=${seed}`,
-      direct: `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}&model=flux`,
+      proxy: `/api/image?prompt=${encodeURIComponent(hp)}&seed=${seed}${negQ2}`,
+      direct: `https://image.pollinations.ai/prompt/${encodeURIComponent(hp)}?width=1024&height=1024&nologo=true&seed=${seed}&model=flux${negQ}`,
     };
   }
 
@@ -720,6 +724,18 @@
   /* ---------- Video generation (frame-animated SEA AI clip) ---------- */
   const VIDEO_RES = { "480": { w: 854, h: 480 }, "720": { w: 1280, h: 720 }, "1080": { w: 1920, h: 1080 } };
 
+  const PERSON_RE = /\b(girl|boy|woman|man|people|person|human|humans|crowd|child|kids?|lady|ladies|gentleman|face|portrait|character|figures?|someone|somebody|couple|family|kid|adults?)\b/i;
+  function mediaNegPrompt(prompt) {
+    // Only block extra people if the user did NOT ask for people
+    if (PERSON_RE.test(prompt)) return "";
+    return "people, humans, persons, girl, woman, man, boy, crowd, figures, extra characters, watermark, text, logo";
+  }
+  function hardenMediaPrompt(prompt) {
+    if (PERSON_RE.test(prompt)) return prompt;
+    // stick strictly to what was asked — no random characters
+    return prompt + ", only the described subjects, no people, no humans, no extra characters, clean composition";
+  }
+
   async function generateVideoFrames(prompt, count, width, height, onProgress) {
     // FREE-LIMIT friendly: only 1 AI frame required. Extra frames only if instant success.
     const frames = [];
@@ -734,9 +750,12 @@
     const say = (msg) => { try { onProgress && onProgress(msg); } catch (_) {} };
 
     const tryFetch = async (p, seed) => {
-      const proxy = `/api/image?prompt=${encodeURIComponent(p)}&seed=${seed}`;
-      const direct = `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=${Math.min(width, 1024)}&height=${Math.min(height, 1024)}&nologo=true&seed=${seed}&model=flux`;
-      // proxy first, short retry, then direct — NO long 46s waits
+      const hp = hardenMediaPrompt(p);
+      const neg = mediaNegPrompt(p);
+      const negQ = neg ? `&negative_prompt=${encodeURIComponent(neg)}` : "";
+      const negQ2 = neg ? `&neg=${encodeURIComponent(neg)}` : "";
+      const proxy = `/api/image?prompt=${encodeURIComponent(hp)}&seed=${seed}${negQ2}`;
+      const direct = `https://image.pollinations.ai/prompt/${encodeURIComponent(hp)}?width=${Math.min(width, 1024)}&height=${Math.min(height, 1024)}&nologo=true&seed=${seed}&model=flux${negQ}`;
       for (const [src, cross, delay] of [[proxy, false, 0], [proxy, false, 8000], [direct, true, 8000]]) {
         if (delay) await sleep(delay);
         try { return await loadOne(src, cross); } catch (_) {}
@@ -814,9 +833,110 @@
   }
 
   // Record a FULL-duration clip (durationSec) from 1–2 frames via cinematic Ken Burns.
-  function recordCanvasVideo(canvas, frames, durationSec) {
+  /* Soft cinematic background sound (Web Audio) — no external files */
+  function buildAmbientAudio(durationSec, prompt) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      const ctx = new AC();
+      const dest = ctx.createMediaStreamDestination();
+      const master = ctx.createGain();
+      master.gain.value = 0.0;
+      master.connect(dest);
+
+      const p = String(prompt || "").toLowerCase();
+      const isWater = /ocean|sea|wave|rain|river|water|beach|storm/.test(p);
+      const isNight = /night|moon|star|sky|space|dark|dream|magic/.test(p);
+      const isFire = /fire|sunset|volcano|warm|gold/.test(p);
+
+      // warm pad (two soft detuned sines)
+      const padGain = ctx.createGain();
+      padGain.gain.value = isNight ? 0.045 : 0.06;
+      padGain.connect(master);
+      const mkOsc = (freq, type, det) => {
+        const o = ctx.createOscillator();
+        o.type = type; o.frequency.value = freq; o.detune.value = det;
+        o.connect(padGain); o.start();
+        return o;
+      };
+      const base = isNight ? 98 : isFire ? 130.81 : 110;
+      const oscs = [mkOsc(base, "sine", 0), mkOsc(base * 1.5, "sine", 6), mkOsc(base * 2, "triangle", -4)];
+
+      // slow shimmer LFO on pad
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.15;
+      const lfoG = ctx.createGain();
+      lfoG.gain.value = 0.02;
+      lfo.connect(lfoG); lfoG.connect(padGain.gain); lfo.start();
+
+      // gentle noise bed (wind / waves)
+      const len = Math.ceil(ctx.sampleRate * 2);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.5;
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf; noise.loop = true;
+      const nf = ctx.createBiquadFilter();
+      nf.type = "lowpass";
+      nf.frequency.value = isWater ? 700 : 420;
+      nf.Q.value = 0.7;
+      const nGain = ctx.createGain();
+      nGain.gain.value = isWater ? 0.09 : 0.045;
+      // slow wave swell for water
+      if (isWater) {
+        const wl = ctx.createOscillator();
+        wl.frequency.value = 0.22;
+        const wg = ctx.createGain();
+        wg.gain.value = 0.05;
+        wl.connect(wg); wg.connect(nGain.gain); wl.start();
+      }
+      noise.connect(nf); nf.connect(nGain); nGain.connect(master);
+      noise.start();
+
+      // soft sparkle notes for magic/night
+      if (isNight || isWater) {
+        const noteFreqs = [523.25, 659.25, 783.99, 987.77];
+        noteFreqs.forEach((f, i) => {
+          const o = ctx.createOscillator();
+          o.type = "sine"; o.frequency.value = f;
+          const g = ctx.createGain();
+          g.gain.value = 0;
+          o.connect(g); g.connect(master);
+          const t0 = ctx.currentTime + 0.4 + i * (durationSec / (noteFreqs.length + 0.5));
+          g.gain.setValueAtTime(0, t0);
+          g.gain.linearRampToValueAtTime(0.03, t0 + 0.08);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
+          o.start(t0); o.stop(t0 + 1.8);
+        });
+      }
+
+      // fade in/out
+      master.gain.setValueAtTime(0, ctx.currentTime);
+      master.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.6);
+      master.gain.setValueAtTime(1, ctx.currentTime + Math.max(0.8, durationSec - 0.7));
+      master.gain.linearRampToValueAtTime(0, ctx.currentTime + durationSec + 0.15);
+
+      const stopAll = () => {
+        try {
+          oscs.forEach((o) => { try { o.stop(); } catch (_) {} });
+          try { lfo.stop(); } catch (_) {}
+          try { noise.stop(); } catch (_) {}
+          setTimeout(() => { try { ctx.close(); } catch (_) {} }, 300);
+        } catch (_) {}
+      };
+      return { stream: dest.stream, stop: stopAll };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function recordCanvasVideo(canvas, frames, durationSec, prompt) {
     return new Promise((resolve, reject) => {
-      const stream = canvas.captureStream(30);
+      const vStream = canvas.captureStream(30);
+      const audio = buildAmbientAudio(durationSec, prompt);
+      const tracks = [...vStream.getVideoTracks()];
+      if (audio && audio.stream) tracks.push(...audio.stream.getAudioTracks());
+      const stream = new MediaStream(tracks);
       const mimeCandidates = [
         "video/webm;codecs=vp9",
         "video/webm;codecs=vp8",
@@ -830,6 +950,7 @@
       rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
       rec.onerror = (e) => reject(e.error || new Error("recorder error"));
       rec.onstop = () => {
+        try { if (audio && audio.stop) audio.stop(); } catch (_) {}
         const blob = new Blob(chunks, { type: mime });
         resolve({ blob, mime });
       };
@@ -959,8 +1080,8 @@
       const canvas = document.createElement("canvas");
       canvas.width = cw;
       canvas.height = ch;
-      onProgress(`Animating ${dur}s SEA AI clip…`);
-      const { blob } = await recordCanvasVideo(canvas, frames, dur);
+      onProgress(`Animating ${dur}s + soundtrack…`);
+      const { blob } = await recordCanvasVideo(canvas, frames, dur, scenePrompt);
       const url = URL.createObjectURL(blob);
       if (msg.mediaUrl && msg.mediaUrl.startsWith("blob:")) {
         try { URL.revokeObjectURL(msg.mediaUrl); } catch (_) {}

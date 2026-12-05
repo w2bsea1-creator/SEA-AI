@@ -83,7 +83,9 @@ const server = http.createServer(async (req, res) => {
     try {
       const prompt = url.searchParams.get("prompt") || "sea";
       const seed = url.searchParams.get("seed") || String(Math.floor(Math.random() * 999999));
-      const target = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${encodeURIComponent(seed)}&model=flux`;
+      const neg = url.searchParams.get("neg") || "";
+      const negQ = neg ? `&negative_prompt=${encodeURIComponent(neg)}` : "";
+      const target = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${encodeURIComponent(seed)}&model=flux${negQ}`;
       await pipeHttps(target, {}, null, res);
     } catch (e) {
       if (!res.headersSent) sendJson(res, 502, { error: String(e.message || e) });
