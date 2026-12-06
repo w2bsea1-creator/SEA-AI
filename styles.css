@@ -1653,3 +1653,10 @@ img.gen-media{background:linear-gradient(110deg,rgba(255,255,255,.04) 30%,rgba(2
 .msg-meta b{color:var(--a1)}
 /* danger button already styled; ensure gen-btn.base */
 .gen-btn{cursor:pointer}
+
+/* Dashboard must scroll — insights (heatmap/badges/weekly) live below the fold */
+.dash-card{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.dash-card .modal-head{position:sticky;top:0;z-index:5;background:rgba(10,13,26,.98);backdrop-filter:blur(10px)}
+.dash-card .dash-foot{position:sticky;bottom:0;background:rgba(10,13,26,.98);padding-top:10px}
+/* safety: any long modal body */
+#chatSetModal .modal-card{max-height:86vh;overflow-y:auto}

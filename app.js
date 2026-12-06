@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-18";
+  const SEA_BUILD = "20261205-19";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -3052,6 +3052,12 @@ print("POWERED BY SEA")`,
       return;
     }
     const text = (presetText ?? input.value).trim();
+    // URL auto-summarize flag — MUST be declared before first use (TDZ bug fix)
+    let webAuto = null;
+    if (!reuseLastUser && text) {
+      const justUrl = text.match(/^https?:\/\/\S{8,}$/i);
+      if (justUrl && !detectMediaIntent(text)) webAuto = text;
+    }
 
     if (!reuseLastUser) {
       if (!text) return;
@@ -3093,15 +3099,6 @@ print("POWERED BY SEA")`,
       clearAttachment();
       runModelCompare(text);
       return;
-    }
-
-    // Paste-a-link → auto summarize (single URL message)
-    let webAuto = null;
-    if (!reuseLastUser) {
-      const justUrl = text.match(/^https?:\/\/\S{8,}$/i);
-      if (justUrl && !detectMediaIntent(text)) {
-        webAuto = text;
-      }
     }
 
     // Smart media intent: /imagine, /video, or natural language (image/video banao…)
