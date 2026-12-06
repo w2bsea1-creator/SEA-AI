@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-49";
+  const SEA_BUILD = "20261205-50";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -2306,8 +2306,23 @@
     cpApplyAll();
   }
   function cpLeaveEdit() {
-    document.body.classList.remove("cp-editing");
+    const b = document.body;
+    b.classList.remove("cp-editing");
+    b.classList.remove("cp-bg-drag");
     document.querySelectorAll(".cp-selected").forEach((n) => n.classList.remove("cp-selected"));
+    // Custom bg must NOT leak into Ghost / Ocean / Normal
+    try {
+      b.classList.remove("cp-has-photo");
+      b.style.removeProperty("--cp-photo");
+      b.style.removeProperty("background-image");
+      b.style.removeProperty("background-size");
+      b.style.removeProperty("background-position");
+      b.style.removeProperty("background-repeat");
+      b.style.removeProperty("background-attachment");
+      b.removeAttribute("data-cpbg");
+      const db = document.getElementById("cpBgDrag");
+      if (db) { db.classList.remove("on"); db.textContent = "🖐 Drag background on screen"; }
+    } catch (_) {}
   }
 
   /* ---------- Mega Pack 7 binds: agent / url / magic / tools ---------- */
