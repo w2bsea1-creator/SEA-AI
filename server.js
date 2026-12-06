@@ -6,7 +6,7 @@ const http = require("http");
 const https = require("https");
 const fs = require("fs");
 const path = require("path");
-const { pipeHttps, searchWeb } = require("./lib/ai");
+const { pipeHttps, searchWeb, fetchPageText } = require("./lib/ai");
 
 const PORT = Number(process.env.PORT) || 8090;
 const ROOT = __dirname;
@@ -83,6 +83,19 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, { sources });
     } catch (e) {
       sendJson(res, 502, { error: String(e.message || e), sources: [] });
+    }
+    return;
+  }
+
+  /* ---------- API: webpage → text (URL chat) ---------- */
+  if (pathname === "/api/fetch" && req.method === "GET") {
+    try {
+      const target = url.searchParams.get("url") || "";
+      if (!target) { sendJson(res, 400, { error: "url required" }); return; }
+      const page = await fetchPageText(target);
+      sendJson(res, 200, page);
+    } catch (e) {
+      sendJson(res, 502, { error: String(e.message || e), ok: false });
     }
     return;
   }

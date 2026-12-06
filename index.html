@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261205-32" />
+  <link rel="stylesheet" href="styles.css?v=20261205-33" />
 </head>
 <body>
 
@@ -161,6 +161,14 @@
                 <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
                 <span id="heroToggleLabel">Hide welcome</span>
               </button>
+              <button id="agentToolBtn" class="side-tool tool-item" title="Agent Mode — multi-step reasoning">
+                <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>
+                <span id="agentToolLabel">Agent mode: OFF</span>
+              </button>
+              <button id="urlChatToolBtn" class="side-tool tool-item" title="Chat with any webpage">
+                <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                <span>URL chat</span>
+              </button>
             </div>
           </div>
         </div>
@@ -251,6 +259,17 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
         </button>
         </div>
+        <div class="tb-cluster" role="group" aria-label="AI superpowers">
+          <button id="agentBtn" class="icon-btn" title="Agent Mode: OFF — multi-step AI that plans, searches & reasons" aria-label="Toggle agent mode" aria-pressed="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/><circle cx="12" cy="12" r="2.5"/></svg>
+          </button>
+          <button id="urlChatBtn" class="icon-btn" title="URL Chat: paste a link, AI reads the page" aria-label="URL chat">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </button>
+          <button id="magicBtn" class="icon-btn" title="Magic Prompt: AI upgrades your prompt before sending" aria-label="Magic prompt">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 15l.9 2.6L22.5 18.5l-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9L19 15z"/></svg>
+          </button>
+        </div>
         </div>
         <div id="exportMenu">
           <button data-fmt="md"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span>Export as Markdown (.md)</span></button>
@@ -262,6 +281,15 @@
       </header>
 
       <div id="stage">
+      <canvas id="fxCanvas" aria-hidden="true"></canvas>
+      <div id="statHud" class="stat-hud hidden" aria-hidden="true">
+        <span class="hud-dot"></span>
+        <span id="hudModel">SEA Fast</span>
+        <span class="hud-sep">·</span>
+        <span id="hudMs">—</span>
+        <span class="hud-sep">·</span>
+        <span id="hudCps">—</span>
+      </div>
       <div id="chat">
         <div id="messages"></div>
 
@@ -359,11 +387,19 @@
             <button id="attachRemove" title="Remove attachment" aria-label="Remove attachment">✕</button>
           </span>
         </div>
+        <div id="urlChipBar" class="url-chip-bar hidden" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span id="urlChipText" class="url-chip-text"></span>
+          <button type="button" id="urlChipAsk" class="url-chip-btn">Read &amp; chat</button>
+          <button type="button" id="urlChipX" class="url-chip-btn ghost" aria-label="Dismiss">✕</button>
+        </div>
+        <div id="agentPlan" class="agent-plan hidden" aria-live="polite"></div>
         <div id="composer">
           <button id="attachBtn" class="composer-btn" aria-label="Attach file" title="Attach PDF / DOCX / TXT file">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
           </button>
           <textarea id="input" rows="1" placeholder="Ask anything… or describe an image / video to generate" autocomplete="off"></textarea>
+          <div id="ghostTip" class="ghost-tip hidden" aria-hidden="true"></div>
           <button id="styleToggleBtn" class="composer-btn style-toggle" aria-label="Image styles" title="Image styles" aria-expanded="false" aria-controls="styleBar">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2a10 10 0 0 0 0 20c.8 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.7-4.5-8-9-8z"/></svg>
           </button>
@@ -711,7 +747,7 @@ console.log("POWERED BY SEA");</textarea>
   <script>
 /* Auto-reload once when app.js build changes (kills stale SW/HTTP cache) */
 (function () {
-  var BUILD = "20261205-32";
+  var BUILD = "20261205-33";
   try {
     var prev = localStorage.getItem("sea_build");
     if (prev && prev !== BUILD) {
@@ -723,7 +759,7 @@ console.log("POWERED BY SEA");</textarea>
   } catch (e) {}
 })();
 </script>
-<script src="app.js?v=20261205-32"></script>
+<script src="app.js?v=20261205-33"></script>
   <script>
     // PWA: register service worker
     if ("serviceWorker" in navigator) {

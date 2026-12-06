@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-32";
+  const SEA_BUILD = "20261205-33";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -88,6 +88,10 @@
   const LS_REMINDERS = "sea_ai_reminders_v1";
   const LS_CHAINS = "sea_ai_chains_v1";
   const LS_HERO = "sea_ai_hero_v1";
+  let agentOn = false;      // Mega Pack 7: agent mode
+  let pageCtx = null;       // Mega Pack 7: loaded webpage for URL-chat
+  let ghostSug = "";        // Mega Pack 7: ghost next-prompt
+  let hudOn = false;        // Mega Pack 7: live stat HUD
   let chats = [];            // [{id,title,messages:[{role,content}]}]
   let activeId = null;
   let streaming = false;
@@ -240,6 +244,7 @@
   }
 
   function newChat(silent = false) {
+    pageCtx = null; // Mega Pack 7: drop URL context on fresh chat
     const c = { id: uid(), title: "New Chat", messages: [], projectId: projectFilter || "" };
     chats.unshift(c);
     activeId = c.id;
@@ -1242,6 +1247,441 @@
         if (!ev.matches) setOpen(false);
       });
     } catch (_) {}
+  })();
+
+  /* ================= MEGA PACK 7 — CRAZY ADVANCED ================= */
+
+  /* Quick non-streaming AI call (plan / magic prompt) */
+  async function askQuick(system, userMsg) {
+    const body = {
+      model: (typeof modelSelect !== "undefined" && modelSelect.value) || "openai-fast",
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: String(userMsg || "").slice(0, 1500) },
+      ],
+      stream: false,
+      temperature: 0.35,
+      referrer: "sea-ai-app",
+    };
+    const endpoints = ["/api/ask", "https://text.pollinations.ai/openai"];
+    let lastErr = null;
+    for (const ep of endpoints) {
+      try {
+        const res = await fetch(ep, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) { lastErr = new Error("http " + res.status); continue; }
+        const j = await res.json();
+        const txt = (j.choices && j.choices[0] && (j.choices[0].message && j.choices[0].message.content || j.choices[0].text)) || "";
+        if (txt && String(txt).trim()) return String(txt).trim();
+        lastErr = new Error("empty reply");
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error("ask failed");
+  }
+
+  /* ---------- Live stat HUD ---------- */
+  function updateHud(ms, cps) {
+    if (!hudOn) return;
+    try {
+      const hud = document.getElementById("statHud");
+      if (!hud) return;
+      hud.classList.remove("hidden");
+      hud.setAttribute("aria-hidden", "false");
+      const mk = modelSelect.options[modelSelect.selectedIndex];
+      document.getElementById("hudModel").textContent = mk ? mk.text : "SEA Fast";
+      document.getElementById("hudMs").textContent = ms != null ? ms + "ms" : "…";
+      document.getElementById("hudCps").textContent = cps != null ? cps + " c/s" : "…";
+    } catch (_) {}
+  }
+  function setHud(on) {
+    hudOn = !!on;
+    try { localStorage.setItem("sea_ai_hud_v1", hudOn ? "1" : "0"); } catch (_) {}
+    const hud = document.getElementById("statHud");
+    if (hud) {
+      hud.classList.toggle("hidden", !hudOn);
+      hud.setAttribute("aria-hidden", hudOn ? "false" : "true");
+    }
+    toast("Live stats HUD: " + (hudOn ? "ON" : "OFF"), hudOn ? "ok" : "");
+  }
+
+  /* ---------- FX canvas: particle burst ---------- */
+  let fxRaf = 0;
+  function fxBurst(x, y, palette, count) {
+    try {
+      const cv = document.getElementById("fxCanvas");
+      if (!cv) return;
+      const stage = cv.parentElement;
+      const w = stage.clientWidth, h = stage.clientHeight;
+      if (!w || !h) return;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      const ctx = cv.getContext("2d");
+      if (!ctx) return;
+      const cols = palette || ["#22d3ee", "#a855f7", "#ec4899", "#fbbf24"];
+      const parts = [];
+      const n = Math.min(count || 36, 60);
+      for (let i = 0; i < n; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const sp = 1.5 + Math.random() * 5;
+        parts.push({
+          x, y,
+          vx: Math.cos(ang) * sp,
+          vy: Math.sin(ang) * sp - 1.5,
+          r: 1.5 + Math.random() * 3.5,
+          life: 1,
+          decay: 0.015 + Math.random() * 0.025,
+          c: cols[i % cols.length],
+        });
+      }
+      cancelAnimationFrame(fxRaf);
+      const tick = () => {
+        ctx.clearRect(0, 0, w, h);
+        let alive = 0;
+        for (const p of parts) {
+          if (p.life <= 0) continue;
+          alive++;
+          p.x += p.vx; p.y += p.vy;
+          p.vy += 0.12; p.vx *= 0.985;
+          p.life -= p.decay;
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.c;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        if (alive > 0) fxRaf = requestAnimationFrame(tick);
+        else ctx.clearRect(0, 0, w, h);
+      };
+      fxRaf = requestAnimationFrame(tick);
+    } catch (_) {}
+  }
+  function sendBurst() {
+    try {
+      const b = document.getElementById("sendBtn");
+      const stage = document.getElementById("fxCanvas");
+      if (!b || !stage) return;
+      const sr = stage.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
+      fxBurst(br.left - sr.left + br.width / 2, br.top - sr.top + br.height / 2, null, 30);
+    } catch (_) {}
+  }
+
+  /* ---------- Ghost next-prompt ---------- */
+  function setGhost(sug) {
+    ghostSug = sug || "";
+    const g = document.getElementById("ghostTip");
+    if (!g) return;
+    if (ghostSug && !input.value.trim()) {
+      g.innerHTML = "Try: <b>" + escapeHtml(ghostSug) + "</b>";
+      g.classList.remove("hidden");
+      g.setAttribute("aria-hidden", "false");
+    } else {
+      g.classList.add("hidden");
+      g.setAttribute("aria-hidden", "true");
+    }
+  }
+
+  /* ---------- URL chip (detect links while typing) ---------- */
+  function syncUrlChip() {
+    try {
+      const bar = document.getElementById("urlChipBar");
+      const txt = document.getElementById("urlChipText");
+      if (!bar || !txt) return;
+      const m = input.value.trim().match(/https?:\/\/[^\s]{8,}/i);
+      if (m && input.value.trim().length < 1200) {
+        let u = m[0];
+        txt.textContent = u.length > 64 ? u.slice(0, 64) + "…" : u;
+        bar.classList.remove("hidden");
+        bar.setAttribute("aria-hidden", "false");
+        bar.dataset.url = u;
+      } else {
+        bar.classList.add("hidden");
+        bar.setAttribute("aria-hidden", "true");
+        delete bar.dataset.url;
+      }
+    } catch (_) {}
+  }
+  async function urlChipRead() {
+    const bar = document.getElementById("urlChipBar");
+    if (!bar || !bar.dataset.url) return;
+    const u = bar.dataset.url;
+    const btn = document.getElementById("urlChipAsk");
+    if (btn) { btn.textContent = "Reading…"; btn.disabled = true; }
+    try {
+      const res = await fetch("/api/fetch?url=" + encodeURIComponent(u));
+      const j = await res.json();
+      if (!j.ok || !j.text) throw new Error(j.error || "fetch failed");
+      pageCtx = { url: j.url || u, title: j.title || u, text: String(j.text).slice(0, 24000) };
+      toast('Page loaded: "' + (pageCtx.title || "").slice(0, 40) + '" — ask anything about it', "ok");
+      // strip the bare URL from input so chat stays clean
+      input.value = input.value.replace(u, "").replace(/\s+/g, " ").trim();
+      autoGrow();
+      syncUrlChip();
+      input.focus();
+    } catch (e) {
+      toast("Could not read page: " + (e.message || "failed"), "err");
+    } finally {
+      if (btn) { btn.textContent = "Read & chat"; btn.disabled = false; }
+    }
+  }
+
+  /* ---------- Magic Prompt ---------- */
+  async function magicPrompt() {
+    const orig = input.value.trim();
+    if (!orig) { toast("Type a prompt first — Magic will upgrade it", "err"); return; }
+    const btn = document.getElementById("magicBtn");
+    if (btn) btn.classList.add("magic-busy");
+    toast("✨ Magic is upgrading your prompt…");
+    try {
+      const up = await askQuick(
+        "You are an expert prompt engineer. Rewrite the user's prompt so it is clearer, richer and far more effective for an AI assistant. Preserve the original language (English or Roman Urdu). Add useful structure/constraints only when helpful. Reply with ONLY the upgraded prompt — no quotes, no commentary, no labels.",
+        orig
+      );
+      if (up && up.trim() && up.trim().length > 4) {
+        input.value = up.trim().slice(0, 2000);
+        autoGrow();
+        setGhost("");
+        syncUrlChip();
+        toast("✨ Prompt upgraded — hit Send", "ok");
+      } else throw new Error("empty");
+    } catch (e) {
+      toast("Magic failed (" + (e.message || "rate limit") + ") — try again shortly", "err");
+    } finally {
+      if (btn) btn.classList.remove("magic-busy");
+    }
+  }
+
+  /* ---------- Agent Mode ---------- */
+  function setAgent(on) {
+    agentOn = !!on;
+    try {
+      const b = document.getElementById("agentBtn");
+      if (b) {
+        b.setAttribute("aria-pressed", String(agentOn));
+        b.title = "Agent Mode: " + (agentOn ? "ON — multi-step AI that plans, searches & reasons" : "OFF — multi-step AI that plans, searches & reasons");
+      }
+      const lbl = document.getElementById("agentToolLabel");
+      if (lbl) lbl.textContent = "Agent mode: " + (agentOn ? "ON" : "OFF");
+    } catch (_) {}
+    toast(agentOn ? "🧠 Agent Mode ON — I'll plan, search & reason step by step" : "Agent Mode OFF", agentOn ? "ok" : "");
+  }
+
+  function apRender(steps, activeIdx, doneUpTo) {
+    const el = document.getElementById("agentPlan");
+    if (!el) return;
+    el.classList.remove("hidden");
+    el.setAttribute("aria-hidden", "false");
+    const html = steps.map((s, i) => {
+      const cls = i < doneUpTo ? "done" : (i === activeIdx ? "active" : "");
+      const ico = i < doneUpTo ? "✓" : (i + 1);
+      return '<div class="ap-step ' + cls + '"><span class="ap-ico">' + ico + '</span><span class="ap-txt"><b>' + escapeHtml(s.b) + "</b><span>" + escapeHtml(s.s) + "</span></span></div>";
+    }).join("");
+    el.innerHTML = '<div class="ap-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg> Agent at work</div><div class="agent-steps">' + html + "</div>";
+  }
+  function apHide(delay) {
+    setTimeout(() => {
+      const el = document.getElementById("agentPlan");
+      if (el) { el.classList.add("hidden"); el.setAttribute("aria-hidden", "true"); }
+    }, delay || 2200);
+  }
+
+  async function runAgent(text) {
+    const c = currentChat();
+    if (!c) return;
+    // push user message
+    c.messages.push({ role: "user", content: text, display: text, ts: Date.now() });
+    bumpStat("msg", text.split(/\s+/).filter(Boolean).length);
+    addMemory(text);
+    messagesEl.appendChild(msgNode(c.messages[c.messages.length - 1]));
+    emptyState.classList.add("hidden");
+    try { document.getElementById("heroRestore").classList.add("hidden"); } catch (_) {}
+    syncHeroUI();
+    setGhost("");
+    scrollBottom();
+    save();
+
+    const planSteps = [
+      { b: "Planning", s: "Breaking your task into steps…" },
+      { b: "Searching", s: "Live web lookup if needed…" },
+      { b: "Reasoning", s: "Connecting facts & knowledge…" },
+      { b: "Answering", s: "Writing the final response…" },
+    ];
+    apRender(planSteps, 0, 0);
+    sendBurst();
+
+    // 1) PLAN (AI first, heuristic fallback on rate-limit)
+    let plan = null, needsSearch = false, query = text;
+    try {
+      const raw = await askQuick(
+        'You are a task planner for an AI agent. Reply ONLY with compact JSON, no markdown fences: {"steps":["short step 1","short step 2","short step 3"],"search":true|false,"query":"web search query if search true, else empty string"}. Use 2-4 steps. search=true only if live/current info is required.',
+        text.slice(0, 600)
+      );
+      const m = raw.match(/\{[\s\S]*\}/);
+      plan = m ? JSON.parse(m[0]) : null;
+      if (plan && Array.isArray(plan.steps) && plan.steps.length) {
+        plan.steps = plan.steps.slice(0, 4).map((s) => String(s).slice(0, 90));
+        needsSearch = !!plan.search;
+        query = String(plan.query || text).slice(0, 200);
+      } else plan = null;
+    } catch (_) { plan = null; }
+    if (!plan) {
+      needsSearch = wantsResearch(text) || webOn;
+      plan = {
+        steps: ["Understand the request", needsSearch ? "Gather live facts" : "Recall key knowledge", "Compose a clear answer"],
+        query: text,
+      };
+    }
+    // refresh step labels from real plan
+    planSteps[0].s = plan.steps.join(" → ").slice(0, 110);
+    apRender(planSteps, 1, 1);
+
+    // 2) SEARCH
+    let webSources = [];
+    const wantSearch = needsSearch || webOn;
+    if (wantSearch) {
+      try { webSources = await webSearch(query || text); } catch (_) { webSources = []; }
+    }
+    planSteps[1].s = webSources.length
+      ? webSources.length + " live sources found"
+      : (wantSearch ? "No extra sources needed" : "Skipped — no lookup required");
+    apRender(planSteps, 2, 2);
+
+    // 3+4) REASON + ANSWER (streaming via askAI)
+    const pending = { role: "assistant", content: "", pending: true, ts: Date.now(), agent: plan.steps };
+    c.messages.push(pending);
+    messagesEl.appendChild(msgNode(pending));
+    scrollBottom();
+    save();
+
+    streaming = true;
+    sendBtn.classList.add("streaming");
+    const t0 = performance.now();
+    let lastPaint = 0, streamStart = 0, lastLen = 0, cps = 0;
+    let bubble = null;
+    try { bubble = messagesEl.lastElementChild.querySelector(".bubble"); } catch (_) {}
+    if (!bubble) bubble = { innerHTML: "" };
+    try { messagesEl.lastElementChild.classList.add("thinking-agent"); } catch (_) {}
+
+    yieldCb = (full, think) => {
+      pending.content = full;
+      const now = Date.now();
+      if (!streamStart) streamStart = now;
+      const elapsed = (now - streamStart) / 1000;
+      if (elapsed > 0.25) {
+        const delta = full.length - lastLen;
+        if (delta >= 0) {
+          const inst = delta / Math.max(0.05, (now - (yieldCb._lastT || streamStart)) / 1000);
+          cps = cps ? Math.round(cps * 0.7 + inst * 0.3) : Math.round(inst);
+        }
+        lastLen = full.length;
+      }
+      yieldCb._lastT = now;
+      if (now - lastPaint < 90) return;
+      lastPaint = now;
+      const thinkHtml = !full && think ? '<span class="think-bubble">' + escapeHtml(think.slice(-260)) + "</span>" : "";
+      const speedHtml = cps > 0 ? '<div class="stream-speed"><b>' + cps + "</b> chars/s <span>·</span> <b>" + full.length.toLocaleString() + "</b> chars</div>" : "";
+      bubble.innerHTML = thinkHtml + mdRender(full) + speedHtml + '<span class="typing"><i></i><i></i><i></i></span>';
+      scrollBottom();
+    };
+
+    try {
+      // history for askAI
+      let history = c.messages
+        .filter((m) => !m.pending && m !== pending)
+        .map((m) => ({ role: m.role, content: m.content }));
+      if (history.length > 18) history = history.slice(0, 2).concat(history.slice(-16));
+      // inject plan into the latest user turn
+      const planNote = "\n\n[AGENT MODE — internal plan you MUST follow]\n" +
+        plan.steps.map((s, i) => (i + 1) + ". " + s).join("\n") +
+        "\nGive a thorough, well-structured final answer. Do not mention this internal plan unless helpful.";
+      const lastU = [...history].reverse().find((m) => m.role === "user");
+      if (lastU) lastU.content = String(lastU.content || "") + planNote;
+
+      const answer = await askAI(history, webSources, { research: webSources.length >= 3 });
+      pending.pending = false;
+      pending.content = answer || "I couldn't generate a response. Please try again.";
+      if (webSources.length) pending.sources = webSources;
+    } catch (e) {
+      pending.pending = false;
+      if (e && e.name === "AbortError") pending.content = pending.content || "⏹ Stopped.";
+      else pending.content = "⚠️ Agent error — " + ((e && e.message) || "unknown") + ". Please try again.";
+      console.error("SEA AI agent error:", e);
+    } finally {
+      streaming = false;
+      abortCtrl = null;
+      sendBtn.classList.remove("streaming");
+      yieldCb = () => {};
+      const ms = Math.round(performance.now() - t0);
+      pending.ms = ms;
+      pending.cps = cps || 0;
+      try {
+        const mk = modelSelect.value || "openai-fast";
+        stats.respMs = stats.respMs || {};
+        const arr = Array.isArray(stats.respMs[mk]) ? stats.respMs[mk] : [];
+        arr.push(ms);
+        if (arr.length > 40) arr.shift();
+        stats.respMs[mk] = arr;
+        stats.models = stats.models || {};
+        stats.models[mk] = (stats.models[mk] || 0) + 1;
+        const words = String(pending.content).split(/\s+/).filter(Boolean).length;
+        stats.tokens = (stats.tokens || 0) + Math.round(words * 1.3);
+      } catch (_) {}
+      updateHud(ms, cps || 0);
+      planSteps[2].s = "Done in " + (ms / 1000).toFixed(1) + "s";
+      apRender(planSteps, -1, 4);
+      apHide(2600);
+      fxBurst(
+        (document.getElementById("fxCanvas") || {}).clientWidth / 2 || 200,
+        160,
+        ["#22d3ee", "#a855f7", "#ec4899", "#34d399"],
+        44
+      );
+      try {
+        const last = messagesEl.lastElementChild;
+        if (last) {
+          last.classList.remove("thinking-agent");
+          last.replaceWith(msgNode(pending));
+        }
+      } catch (_) {}
+      if (pending.content && !pending.content.startsWith("⚠️")) {
+        notifyReply("Agent replied", String(pending.content).slice(0, 120) + "…");
+        showSuggestions(String(pending.content || ""));
+      }
+      save();
+      renderHistory();
+      scrollBottom();
+    }
+  }
+
+  /* ---------- Mega Pack 7 binds: agent / url / magic / tools ---------- */
+  (function bindMega7() {
+    const ab = document.getElementById("agentBtn");
+    if (ab) ab.addEventListener("click", () => setAgent(!agentOn));
+    const at = document.getElementById("agentToolBtn");
+    if (at) at.addEventListener("click", () => { setAgent(!agentOn); if (typeof closeToolsMenu === "function") closeToolsMenu(); });
+    const uc = document.getElementById("urlChatBtn");
+    if (uc) uc.addEventListener("click", () => {
+      input.focus();
+      toast("Paste any link in the chat — a \u201cRead & chat\u201d chip will appear. Click it and ask away!", "ok");
+    });
+    const ut = document.getElementById("urlChatToolBtn");
+    if (ut) ut.addEventListener("click", () => {
+      input.focus();
+      if (typeof closeToolsMenu === "function") closeToolsMenu();
+      toast("Paste any link in the chat — a \u201cRead & chat\u201d chip will appear", "ok");
+    });
+    const mb = document.getElementById("magicBtn");
+    if (mb) mb.addEventListener("click", () => magicPrompt());
+    try { if (localStorage.getItem("sea_ai_hud_v1") === "1") { hudOn = false; setHud(true); } } catch (_) {}
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === "A" || e.key === "a") && !(e.target && e.target.closest && e.target.closest(".cmdk-input"))) {
+        e.preventDefault();
+        setAgent(!agentOn);
+      }
+    }, true);
   })();
 
   /* ---------- Style bar toggle (composer button next to mic) ---------- */
@@ -2789,9 +3229,12 @@
     row.querySelectorAll(".sug-chip").forEach((b) => {
       b.addEventListener("click", () => {
         row.classList.add("hidden");
+        setGhost("");
         sendMessage(b.textContent.replace(/^\+\s*/, "").trim());
       });
     });
+    // Ghost next-prompt: top suggestion shown inline (Mega Pack 7)
+    if (sugs[0]) setGhost(sugs[0]);
   }
 
   /* ---------- Code: Copy + Run (live preview) ---------- */
@@ -3945,6 +4388,10 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>', label: "Projects manager", hint: "", run: () => { closeSidebar(); openProjectsManager(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 0 0-3 3v1a3 3 0 0 0-3 3c0 1.5 1 2.5 2 3v1a3 3 0 0 0 3 3h0a3 3 0 0 0 3-3v-1c1-.5 2-1.5 2-3a3 3 0 0 0-3-3V8a3 3 0 0 0-3-3z"/></svg>', label: "Memory manager", hint: "", run: () => { closeSidebar(); openMemoryManager(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg>', label: "Keyboard shortcuts", hint: "Ctrl+/", run: () => openModal($("#shortcutsModal")) },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>', label: "Toggle Agent Mode", hint: "plan → search → answer · Ctrl+Shift+A", run: () => { setAgent(!agentOn); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', label: "URL Chat — read a webpage", hint: "paste a link → Read & chat", run: () => { input.focus(); toast("Paste any link in the chat — a Read & chat chip will appear", "ok"); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>', label: "Magic Prompt", hint: "AI upgrades your prompt", run: () => { magicPrompt(); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 4-6"/></svg>', label: "Toggle live stats HUD", hint: "ms · tokens · speed", run: () => { setHud(!hudOn); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>', label: "Open SEA AI Studio (Knowledge / Personas / Data / Reminders / Chains)", hint: "", run: () => { closeSidebar(); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>', label: "Add document to Knowledge Base", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="kb"]'); if (t) t.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>', label: "Create custom persona", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="persona"]'); if (t) t.click(); } },
@@ -4179,6 +4626,12 @@ print("POWERED BY SEA")`,
       sys += "\n\nDEEP RESEARCH MODE: You were given multiple live sources. Write a thorough, well-structured answer using them. Cite inline with numeric markers like [1], [2] that match the source order. Include a final section:\n## Sources\nthen a numbered list: - [n] Title — URL. Prefer recent facts; if sources conflict, mention both.";
     }
     if (webSources && webSources.length) sys += buildWebContext(webSources);
+    // Mega Pack 7: URL-chat page context
+    if (pageCtx && pageCtx.text) {
+      sys += "\n\n[WEBPAGE \"" + String(pageCtx.title || "").slice(0, 120) + "\" — " + pageCtx.url + "]\n" +
+        String(pageCtx.text).slice(0, 9000) +
+        "\n[END WEBPAGE — cite the URL when relevant]";
+    }
     // vision: if last user msg has image, try multimodal content array
     const msgs = [{ role: "system", content: sys }, ...history.map((m) => ({ ...m }))];
     try {
@@ -4319,7 +4772,12 @@ print("POWERED BY SEA")`,
 
     if (!reuseLastUser) {
       if (!c.messages.length) {
-        c.title = text.length > 34 ? text.slice(0, 34) + "…" : text;
+        // Smart title (Mega Pack 7): strip filler, keep the real subject
+        let t = text.replace(/^(hey|hi|hello|yo|salam|assalam|pls|please|can you|could you|would you|tell me|explain|what is|what's|what is the|how do|how can|how to|i want|i need|i'd like|give me|make me|create|write|show me|describe)\b[\s,:-]*/i, "")
+          .replace(/[?.!,]+$/g, "").trim();
+        if (!t) t = text.replace(/[?.!,]+$/g, "").trim();
+        if (t.length > 40) t = t.slice(0, 40).trim().replace(/\s+\S*$/, "") + "…";
+        c.title = t ? t.charAt(0).toUpperCase() + t.slice(1) : "New Chat";
         renderHistory();
       }
       let userContent = text;
@@ -4372,6 +4830,13 @@ print("POWERED BY SEA")`,
       return;
     }
     clearAttachment();
+    // ---- Agent Mode intercept (Mega Pack 7): plan → search → answer ----
+    if (agentOn && !reuseLastUser) {
+      input.value = "";
+      autoGrow();
+      runAgent(text);
+      return;
+    }
     const pending = { role: "assistant", content: "", pending: true, ts: Date.now() };
     c.messages.push(pending);
     input.value = "";
@@ -4502,6 +4967,7 @@ print("POWERED BY SEA")`,
       // Insights: response time + model usage + token estimate (Mega Pack 4)
       try {
         const ms = Math.round(performance.now() - t0);
+        updateHud(ms, null);
         if (pending && pending.content && !pending.pending && !pending.content.startsWith("⚠️")) {
           const mk = modelSelect.value || "openai-fast";
           stats.respMs = stats.respMs || {};
@@ -5298,13 +5764,37 @@ print("POWERED BY SEA")`,
     }
   }); // bubble phase: per-node handlers run first + stopPropagation; this is backup only
 
-  sendBtn.addEventListener("click", () => sendMessage());
+  sendBtn.addEventListener("click", () => { sendBurst(); sendMessage(); });
   input.addEventListener("input", autoGrow);
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
+      sendBurst();
       sendMessage();
+    } else if (e.key === "Tab" && ghostSug && !input.value.trim()) {
+      // Mega Pack 7: Tab accepts the ghost suggestion
+      e.preventDefault();
+      input.value = ghostSug;
+      setGhost("");
+      autoGrow();
+      input.focus();
     }
+  });
+  // Mega Pack 7: live ghost hide + URL chip while typing
+  input.addEventListener("input", () => {
+    if (input.value.trim()) setGhost("");
+    syncUrlChip();
+  });
+  // Mega Pack 7: URL chip buttons
+  const urlChipAskBtn = document.getElementById("urlChipAsk");
+  if (urlChipAskBtn) urlChipAskBtn.addEventListener("click", urlChipRead);
+  const urlChipXBtn = document.getElementById("urlChipX");
+  if (urlChipXBtn) urlChipXBtn.addEventListener("click", () => {
+    try {
+      const bar = document.getElementById("urlChipBar");
+      if (bar) { bar.classList.add("hidden"); delete bar.dataset.url; }
+      toast("Link dismissed — paste it again anytime to read it");
+    } catch (_) {}
   });
 
   document.querySelectorAll(".chip").forEach((ch) =>
