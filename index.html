@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261205-48" />
+  <link rel="stylesheet" href="styles.css?v=20261205-49" />
 </head>
 <body>
 
@@ -884,7 +884,7 @@ console.log("POWERED BY SEA");</textarea>
   <script>
 /* Auto-reload once when app.js build changes (kills stale SW/HTTP cache) */
 (function () {
-  var BUILD = "20261205-48";
+  var BUILD = "20261205-49";
   try {
     var prev = localStorage.getItem("sea_build");
     if (prev && prev !== BUILD) {
@@ -923,6 +923,20 @@ console.log("POWERED BY SEA");</textarea>
         <input type="file" id="cpBgFile" accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif">
       </label>
       <button id="cpBgClear" class="chip cp-mini hidden" type="button">Remove custom photo</button>
+
+      <div class="cp-label cp-bgmove-label">Move / Zoom background <em>drag sliders</em></div>
+      <label class="cp-row"><span>Zoom <em id="cpBgZoomVal">100%</em></span>
+        <input id="cpBgZoom" type="range" min="100" max="400" value="100" step="5">
+      </label>
+      <label class="cp-row"><span>Horizontal <em id="cpBgXVal">50%</em></span>
+        <input id="cpBgX" type="range" min="0" max="100" value="50" step="1">
+      </label>
+      <label class="cp-row"><span>Vertical <em id="cpBgYVal">50%</em></span>
+        <input id="cpBgY" type="range" min="0" max="100" value="50" step="1">
+      </label>
+      <div class="cp-row cp-toggles">
+        <button id="cpBgDrag" class="chip" type="button">🖐 Drag background on screen</button>
+      </div>
 
       <div class="cp-label">Elements <em>click · then drag on screen</em></div>
       <div class="cp-el-list" id="cpElList" role="listbox" aria-label="UI elements"></div>
@@ -972,7 +986,7 @@ console.log("POWERED BY SEA");</textarea>
   <button id="cpReopen" class="cp-reopen hidden" type="button" aria-label="Open Customise your AI" title="Customise your AI">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>
   </button>
-<script src="app.js?v=20261205-48"></script>
+<script src="app.js?v=20261205-49"></script>
   <script>
     // PWA: register service worker
     if ("serviceWorker" in navigator) {

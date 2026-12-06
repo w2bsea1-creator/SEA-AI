@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-48";
+  const SEA_BUILD = "20261205-49";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1796,7 +1796,7 @@
     { id: "pageFooter", label: "Footer bar", grp: "Footer" }
   ];
   const CP_LS = "sea_ai_custom_v2";
-  const CP_DEFAULTS = { bg: "aurora", bgCustom: "", els: {} };
+  const CP_DEFAULTS = { bg: "aurora", bgCustom: "", bgZoom: 100, bgX: 50, bgY: 50, els: {} };
   let cpState = JSON.parse(JSON.stringify(CP_DEFAULTS));
   let cpSel = null;          // selected element id
   let cpDrag = null;         // { id, dx, dy, moved }
@@ -1806,15 +1806,27 @@
   function cpApplyBg() {
     const b = document.body;
     const bg = cpState.bg || "aurora";
+    const zoom = Math.max(100, Math.min(400, cpState.bgZoom || 100));
+    const px = Math.max(0, Math.min(100, cpState.bgX != null ? cpState.bgX : 50));
+    const py = Math.max(0, Math.min(100, cpState.bgY != null ? cpState.bgY : 50));
     try {
+      // sync sliders
+      const zs = cpEl("cpBgZoom"); if (zs) zs.value = zoom;
+      const zv = cpEl("cpBgZoomVal"); if (zv) zv.textContent = zoom + "%";
+      const xs = cpEl("cpBgX"); if (xs) xs.value = px;
+      const xv = cpEl("cpBgXVal"); if (xv) xv.textContent = px + "%";
+      const ys = cpEl("cpBgY"); if (ys) ys.value = py;
+      const yv = cpEl("cpBgYVal"); if (yv) yv.textContent = py + "%";
+      const pos = px + "% " + py + "%";
       if (cpState.bgCustom) {
         // photo wins: dedicated mode + inline !important (beats stylesheet !important)
         b.setAttribute("data-cpbg", "photo");
         b.classList.add("cp-has-photo");
         b.style.setProperty("--cp-photo", 'url("' + cpState.bgCustom + '")');
         b.style.setProperty("background-image", 'url("' + cpState.bgCustom + '")', "important");
-        b.style.setProperty("background-size", "cover", "important");
-        b.style.setProperty("background-position", "center", "important");
+        // zoom% + user position — NOT cover (cover forces crop, user can't move it)
+        b.style.setProperty("background-size", zoom + "% auto", "important");
+        b.style.setProperty("background-position", pos, "important");
         b.style.setProperty("background-repeat", "no-repeat", "important");
         b.style.setProperty("background-attachment", "fixed", "important");
       } else {
@@ -1826,6 +1838,17 @@
         b.style.removeProperty("background-position");
         b.style.removeProperty("background-repeat");
         b.style.removeProperty("background-attachment");
+        // presets: still honour zoom/pos so ghost/ocean pics can be moved too
+        if (zoom !== 100 || px !== 50 || py !== 50) {
+          const presetUrl = { cosmos: "bg-cosmos.jpg", ghost: "bg-ghost.jpg", ocean: "bg-ocean.jpg" }[bg];
+          if (presetUrl) {
+            b.style.setProperty("background-image", 'url("' + presetUrl + '")', "important");
+            b.style.setProperty("background-size", zoom + "% auto", "important");
+            b.style.setProperty("background-position", pos, "important");
+            b.style.setProperty("background-repeat", "no-repeat", "important");
+            b.style.setProperty("background-attachment", "fixed", "important");
+          }
+        }
       }
       document.querySelectorAll("#cpBgs .cp-bg").forEach((el) => {
         el.classList.toggle("active", (el.dataset.bg || "aurora") === bg && !cpState.bgCustom);
@@ -2139,6 +2162,31 @@
       if (file) file.value = "";
       toast("Custom photo removed");
     });
+
+    // zoom / move sliders
+    const bindBgR = (id, key, lab, suffix) => {
+      const el = cpEl(id);
+      if (!el) return;
+      el.addEventListener("input", () => {
+        cpState[key] = parseInt(el.value, 10);
+        const L = cpEl(lab);
+        if (L) L.textContent = cpState[key] + (suffix || "");
+        cpApplyBg();
+      });
+    };
+    bindBgR("cpBgZoom", "bgZoom", "cpBgZoomVal", "%");
+    bindBgR("cpBgX", "bgX", "cpBgXVal", "%");
+    bindBgR("cpBgY", "bgY", "cpBgYVal", "%");
+
+    // 🖐 drag background on screen (not on panel / not on placed elements)
+    const dragBtn = cpEl("cpBgDrag");
+    if (dragBtn) dragBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const on = document.body.classList.toggle("cp-bg-drag");
+      dragBtn.classList.toggle("on", on);
+      dragBtn.textContent = on ? "✋ Dragging ON — swipe the chat area" : "🖐 Drag background on screen";
+      toast(on ? "Drag anywhere (not buttons) to move background" : "Background drag off");
+    });
   }
 
   /* --- apply / reset / persistence --- */
@@ -2186,11 +2234,40 @@
     if (!open) document.body.classList.remove("cp-editing");
   }
 
+  /* drag background position by swiping on empty chat area */
+  let bgDrag = null;
+  function cpBindBgDrag() {
+    document.addEventListener("pointerdown", (e) => {
+      if (uiMorph !== 3 || !document.body.classList.contains("cp-bg-drag")) return;
+      if (e.target.closest(".custom-panel") || e.target.closest("[data-cp-el]")) return;
+      if (e.target.closest("input,textarea,select,button,a")) return;
+      bgDrag = { x: e.clientX, y: e.clientY, bx: cpState.bgX || 50, by: cpState.bgY || 50, moved: false };
+    }, { passive: true });
+    document.addEventListener("pointermove", (e) => {
+      if (!bgDrag) return;
+      const dx = e.clientX - bgDrag.x;
+      const dy = e.clientY - bgDrag.y;
+      if (!bgDrag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+      bgDrag.moved = true;
+      // 1px ≈ 0.12% of viewport — feel natural
+      cpState.bgX = Math.max(0, Math.min(100, Math.round(bgDrag.bx - dx * 0.12)));
+      cpState.bgY = Math.max(0, Math.min(100, Math.round(bgDrag.by - dy * 0.12)));
+      cpApplyBg();
+    }, { passive: true });
+    const end = () => {
+      if (bgDrag && bgDrag.moved) toast("Background moved — Apply & Save");
+      bgDrag = null;
+    };
+    document.addEventListener("pointerup", end);
+    document.addEventListener("pointercancel", end);
+  }
+
   function bindCustomStudio() {
     cpRenderList();
     cpBindEditor();
     cpBindDrag();
     cpBindBg();
+    cpBindBgDrag();
 
     const apply = cpEl("cpApply");
     if (apply) apply.addEventListener("click", (ev) => {

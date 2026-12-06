@@ -4020,3 +4020,19 @@ body.theme-custom.cp-has-photo::before{
   .custom-panel .cp-body{gap:9px}
   .cp-upload em{display:none}
 }
+
+/* ---------- BG move/zoom controls (v49) ---------- */
+.cp-bgmove-label{margin-top:2px}
+#cpBgDrag.on{
+  background:rgba(34,211,238,.3);
+  border-color:rgba(34,211,238,.7);
+  color:#a5f3fc;
+  box-shadow:0 0 14px rgba(34,211,238,.4);
+}
+/* while bg-drag mode: show grab cursor on chat area */
+body.cp-bg-drag #chat,
+body.cp-bg-drag #stage,
+body.cp-bg-drag #messages{cursor:grab}
+body.cp-bg-drag.cp-bg-dragging #chat,
+body.cp-bg-drag.cp-bg-dragging #stage,
+body.cp-bg-drag.cp-bg-dragging #messages{cursor:grabbing}
