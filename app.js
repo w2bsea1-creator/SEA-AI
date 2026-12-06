@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-52";
+  const SEA_BUILD = "20261205-53";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1829,7 +1829,7 @@
         b.style.setProperty("background-size", zoom + "% auto", "important");
         b.style.setProperty("background-position", pos, "important");
         b.style.setProperty("background-repeat", "no-repeat", "important");
-        b.style.setProperty("background-attachment", "fixed", "important");
+        b.style.setProperty("background-attachment", "scroll", "important");
       } else {
         b.setAttribute("data-cpbg", bg);
         b.classList.remove("cp-has-photo");
@@ -1847,7 +1847,7 @@
             b.style.setProperty("background-size", zoom + "% auto", "important");
             b.style.setProperty("background-position", pos, "important");
             b.style.setProperty("background-repeat", "no-repeat", "important");
-            b.style.setProperty("background-attachment", "fixed", "important");
+            b.style.setProperty("background-attachment", "scroll", "important");
           }
         }
       }

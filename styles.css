@@ -34,7 +34,6 @@ body::before{
     radial-gradient(40% 40% at 20% 85%, rgba(16,185,129,.24), transparent 70%),
     radial-gradient(50% 50% at 50% 50%, rgba(59,130,246,.20), transparent 75%);
   animation:aurora 22s ease-in-out infinite alternate;
-  filter:saturate(1.4) brightness(1.1);
   mix-blend-mode:screen;
 }
 @keyframes aurora{
@@ -3374,7 +3373,6 @@ body.theme-ghost{
 body.theme-ghost::before{
   opacity:.85 !important;
   animation-duration:10s !important;
-  filter:saturate(1.5);
 }
 /* glass topbar */
 body.theme-ghost #topbar{
@@ -3461,7 +3459,7 @@ body.theme-ocean{
 body.theme-ocean::before{
   opacity:.9 !important;
   animation-duration:14s !important;
-  filter:saturate(1.3) hue-rotate(150deg) brightness(.85);
+  
   background:
     radial-gradient(60% 45% at 20% 10%, rgba(6,182,212,.28), transparent 60%),
     radial-gradient(50% 40% at 85% 25%, rgba(16,185,129,.22), transparent 65%),
@@ -3709,7 +3707,7 @@ body.theme-custom{
     linear-gradient(160deg, #041018, #0a0618) !important;
   background-size:cover !important;
   background-position:center !important;
-  background-attachment:fixed !important;
+  background-attachment:scroll !important;
 }
 body.theme-custom[data-cpbg=sunset]{
   background-image:
@@ -3931,7 +3929,7 @@ body.theme-custom[data-cpbg="photo"]{
   background-size:var(--cp-photo-size, cover) !important;
   background-position:var(--cp-photo-pos, center) !important;
   background-repeat:no-repeat !important;
-  background-attachment:fixed !important;
+  background-attachment:scroll !important;
 }
 /* keep a light veil only — photo must stay visible */
 body.theme-custom.cp-has-photo::after{
@@ -4071,7 +4069,7 @@ body.theme-sea{
   --border:rgba(45,212,191,.4);
   background-image:url("bg-sea.jpg") !important;
   background-size:cover !important;background-position:center !important;
-  background-attachment:fixed !important;
+  background-attachment:scroll !important;
 }
 body.theme-sea #topbar{
   background:rgba(2,30,50,.62) !important;
@@ -4114,7 +4112,7 @@ body.theme-fire{
   --border:rgba(251,146,60,.45);
   background-image:url("bg-fire.jpg") !important;
   background-size:cover !important;background-position:center !important;
-  background-attachment:fixed !important;
+  background-attachment:scroll !important;
 }
 body.theme-fire #topbar{
   background:rgba(30,8,4,.65) !important;
@@ -4162,7 +4160,7 @@ body.theme-ice{
   --border:rgba(165,243,252,.5);
   background-image:url("bg-ice.jpg") !important;
   background-size:cover !important;background-position:center !important;
-  background-attachment:fixed !important;
+  background-attachment:scroll !important;
 }
 body.theme-ice #topbar{
   background:rgba(15,40,70,.6) !important;
@@ -4210,7 +4208,7 @@ body.theme-storm{
   --border:rgba(192,132,252,.48);
   background-image:url("bg-storm.jpg") !important;
   background-size:cover !important;background-position:center !important;
-  background-attachment:fixed !important;
+  background-attachment:scroll !important;
 }
 body.theme-storm #topbar{
   background:rgba(16,8,40,.66) !important;
@@ -4258,7 +4256,7 @@ body.theme-galaxy{
   --border:rgba(232,121,249,.48);
   background-image:url("bg-galaxy.jpg") !important;
   background-size:cover !important;background-position:center !important;
-  background-attachment:fixed !important;
+  background-attachment:scroll !important;
 }
 body.theme-galaxy #topbar{
   background:rgba(20,8,44,.66) !important;
@@ -4306,7 +4304,7 @@ body.theme-sakura{
   --border:rgba(251,207,232,.5);
   background-image:url("bg-sakura.jpg") !important;
   background-size:cover !important;background-position:center !important;
-  background-attachment:fixed !important;
+  background-attachment:scroll !important;
 }
 body.theme-sakura #topbar{
   background:rgba(50,16,36,.6) !important;
@@ -4356,4 +4354,40 @@ body.theme-galaxy .modal-card,
 body.theme-sakura .modal-card{
   background:rgba(8,10,24,.78) !important;
   backdrop-filter:blur(24px) saturate(1.4);
+}
+
+/* ================= PERFORMANCE (v53) ================= */
+/* no backdrop-blur on tiny/repeated controls — keeps glass look on big surfaces only */
+.icon-btn,.composer-btn,.side-tool,.chip,.model-pill,.temp-pill,.hist-it,
+.splash-logo,.agent-plan,.mini-btn,.new-chat,.cp-upload,.cp-el,.cp-bg,.cp-grad,
+.msg .bubble,.msg.ai .bubble,.msg.user .bubble,
+body.theme-ghost .icon-btn,body.theme-ghost .composer-btn,body.theme-ghost .side-tool,
+body.theme-ghost .chip,body.theme-ghost .msg.ai .bubble,body.theme-ghost .msg.user .bubble,
+body.theme-ocean .icon-btn,body.theme-ocean .composer-btn,body.theme-ocean .side-tool,
+body.theme-ocean .chip,body.theme-ocean .msg.ai .bubble,body.theme-ocean .msg.user .bubble{
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+}
+/* big surfaces keep glass — but never animate filters */
+body::before{
+  filter:none !important;
+  -webkit-filter:none !important;
+}
+body.theme-ghost::before,body.theme-ocean::before,
+body.theme-sea::before,body.theme-fire::before,body.theme-ice::before,
+body.theme-storm::before,body.theme-galaxy::before,body.theme-sakura::before{
+  filter:none !important;
+  -webkit-filter:none !important;
+}
+/* fixed attachment on photo (page never scrolls; inner chat does) */
+body{background-attachment:scroll !important}
+body.theme-custom.cp-has-photo,
+body.theme-custom[data-cpbg="photo"]{
+  background-attachment:scroll !important;
+}
+@media (max-width:900px){
+  body.theme-custom.cp-has-photo,
+  body.theme-custom[data-cpbg="photo"]{
+    background-attachment:scroll !important;
+  }
 }
