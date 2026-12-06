@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-14";
+  const SEA_BUILD = "20261205-15";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -78,12 +78,14 @@
   const LS_STATS = "sea_ai_stats_v1";
   const LS_MEMORY = "sea_ai_memory_v1";
   const LS_STYLE = "sea_ai_style_v1";
+  const LS_TEMP = "sea_ai_temp_v1";
   let chats = [];            // [{id,title,messages:[{role,content}]}]
   let activeId = null;
   let streaming = false;
   let abortCtrl = null;
   let welcomed = false;
   let ttsOn = false;
+  let creativity = 70;
   let listening = false;
   let recognition = null;
   let webOn = false;
@@ -142,6 +144,7 @@
       }));
       localStorage.setItem(LS_MODEL, modelSelect.value);
       localStorage.setItem(LS_TTS, ttsOn ? "1" : "0");
+      localStorage.setItem(LS_TEMP, String(creativity));
       localStorage.setItem(LS_WEB, webOn ? "1" : "0");
       localStorage.setItem(LS_PERSONA, personaSelect.value);
       localStorage.setItem(LS_STATS, JSON.stringify(stats));
@@ -158,6 +161,7 @@
       const m = localStorage.getItem(LS_MODEL);
       if (m && modelSelect.querySelector(`option[value="${m}"]`)) modelSelect.value = m;
       ttsOn = localStorage.getItem(LS_TTS) === "1";
+      creativity = Math.min(100, Math.max(0, parseInt(localStorage.getItem(LS_TEMP) || "70", 10) || 70));
       webOn = localStorage.getItem(LS_WEB) === "1";
       const p = localStorage.getItem(LS_PERSONA);
       if (p && PERSONAS[p]) personaSelect.value = p;
@@ -328,7 +332,9 @@
         <div class="bubble"></div>
         <div class="msg-actions">
           <button class="mini-btn copy"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="lbl">Copy</span></button>
-          ${m.role !== "user" ? '<button class="mini-btn regen"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span class="lbl">Regenerate</span></button>' : ""}
+          ${m.role === "user" && m.type !== "image" && m.type !== "video" ? '<button class="mini-btn edit"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg><span class="lbl">Edit</span></button>' : ""}
+          ${m.role !== "user" && m.type !== "image" && m.type !== "video" ? '<button class="mini-btn speak"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span class="lbl">Speak</span></button>' : ""}
+          ${m.role !== "user" && (m.type === "image" || m.type === "video") ? "" : (m.role !== "user" ? '<button class="mini-btn regen"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span class="lbl">Regenerate</span></button>' : "")}
         </div>
       </div>`;
     const bubble = wrap.querySelector(".bubble");
@@ -361,6 +367,16 @@
     });
     const regen = wrap.querySelector(".regen");
     if (regen) regen.addEventListener("click", () => regenerate());
+    const editBtn = wrap.querySelector(".mini-btn.edit");
+    if (editBtn) editBtn.addEventListener("click", () => editUserMessage(m));
+    const speakBtn = wrap.querySelector(".mini-btn.speak");
+    if (speakBtn) speakBtn.addEventListener("click", () => {
+      const txt = (m.display || m.content || "").replace(/\s+/g, " ").trim().slice(0, 600);
+      if (!txt) return;
+      const prev = ttsOn; ttsOn = true;
+      speakIfOn(txt, () => { ttsOn = prev; });
+      if (!prev) toast("Speaking…", "ok");
+    });
     return wrap;
   }
 
@@ -450,7 +466,12 @@
         <button class="gen-btn primary" data-act="download" data-kind="${kind}">${MEDIA_IC.dl} Download</button>
         <button class="gen-btn" data-act="share" data-kind="${kind}">${MEDIA_IC.share || ""} Share</button>
         <button class="gen-btn" data-act="regen" data-kind="${kind}">${MEDIA_IC.spark} Regenerate</button>
-        ${kind === "image" ? `<button class="gen-btn" data-act="full"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg> Fullscreen</button>` : ""}
+        ${kind === "image" ? `
+        <button class="gen-btn" data-act="vary" title="New variation">${MEDIA_IC.spark} Vary</button>
+        <button class="gen-btn" data-act="editprompt" title="Edit prompt"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg> Edit</button>
+        <button class="gen-btn" data-act="animate" title="Turn this image into a video"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg> Animate</button>
+        <button class="gen-btn" data-act="upscale" title="Upscale 2×"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg> Upscale</button>
+        <button class="gen-btn" data-act="full"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg> Fullscreen</button>` : ""}
         ${resPicker}
       </div>
     </div>`;
@@ -479,6 +500,21 @@
           if (m.type === "video") handleVideo(m.prompt, m.resolution || "720", m.duration || 8, true);
           else if (m.batch) handleImagineGrid(m.prompt, true);
           else handleImagine(m.prompt, true);
+        } else if (act === "vary") {
+          handleImagine((m.prompt || "scene") + ", alternate composition, different angle", false);
+          toast("Painting a new variation…", "ok");
+        } else if (act === "editprompt") {
+          input.value = m.prompt || "";
+          autoGrow();
+          input.focus();
+          input.setSelectionRange(input.value.length, input.value.length);
+          toast("Edit the prompt & press Send", "ok");
+        } else if (act === "animate") {
+          if (!m.mediaUrl) { toast("Image not ready yet", "err"); return; }
+          toast("Animating this image into a video…", "ok");
+          handleVideo(m.prompt || "cinematic motion", "720", 8, false, m.mediaUrl);
+        } else if (act === "upscale") {
+          await upscaleImageMsg(m, btn);
         } else if (act === "full") {
           if (m.mediaUrl) openViewer(m.mediaUrl);
         } else if (act === "res") {
@@ -513,6 +549,48 @@
         if (wrap.isConnected && m.mediaLoading) wrap._stepTimer = setTimeout(tick, 700);
       };
       tick();
+    }
+  }
+
+  async function upscaleImageMsg(m, btn) {
+    if (!m.mediaUrl) { toast("No image to upscale", "err"); return; }
+    const orig = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.innerHTML = "Upscaling…"; }
+    try {
+      const img = await new Promise((res, rej) => {
+        const i = new Image();
+        i.crossOrigin = "anonymous";
+        i.onload = () => res(i);
+        i.onerror = rej;
+        i.src = m.mediaUrl;
+      });
+      const w = img.naturalWidth || 1024;
+      const h = img.naturalHeight || 1024;
+      const c = document.createElement("canvas");
+      c.width = w * 2;
+      c.height = h * 2;
+      const ctx = c.getContext("2d");
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const dataUrl = c.toDataURL("image/png");
+      const c2 = currentChat();
+      if (!c2) return;
+      const msg = {
+        role: "assistant", type: "image",
+        prompt: (m.prompt || "image") + " (upscaled 2×)",
+        ts: Date.now(), mediaUrl: dataUrl, mediaLoading: false, mediaError: false,
+        upscaled: true,
+      };
+      c2.messages.push(msg);
+      pushMediaNode(msg);
+      save();
+      scrollBottom();
+      toast(`Upscaled ${w}×${h} → ${c.width}×${c.height}`, "ok");
+    } catch (_) {
+      toast("Upscale failed — try Download then re-upload", "err");
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = orig; }
     }
   }
 
@@ -897,9 +975,21 @@
     return prompt + ", only the described subjects, no people, no humans, no extra characters, clean composition";
   }
 
-  async function generateVideoFrames(prompt, count, width, height, onProgress) {
+  async function generateVideoFrames(prompt, count, width, height, onProgress, baseImageSrc) {
     // FREE-LIMIT friendly: only 1 AI frame required. Extra frames only if instant success.
     const frames = [];
+    if (baseImageSrc) {
+      try {
+        const bimg = await new Promise((res, rej) => {
+          const i = new Image();
+          i.crossOrigin = "anonymous";
+          i.onload = () => res(i);
+          i.onerror = rej;
+          i.src = baseImageSrc;
+        });
+        frames.push(bimg);
+      } catch (_) { /* fall through */ }
+    }
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const loadOne = (src, cross) => new Promise((resolve, reject) => {
       const img = new Image();
@@ -924,11 +1014,15 @@
       return null;
     };
 
-    say("Painting scene…");
-    const seed1 = Math.floor(Math.random() * 999999);
-    const img1 = await tryFetch(prompt, seed1);
-    if (!img1) throw new Error("could not generate frame");
-    frames.push(img1);
+    if (!frames.length) {
+      say("Painting scene…");
+      const seed1 = Math.floor(Math.random() * 999999);
+      const img1 = await tryFetch(prompt, seed1);
+      if (!img1) throw new Error("could not generate frame");
+      frames.push(img1);
+    } else {
+      say("Using your image as the opening frame…");
+    }
 
     // Optional 2nd frame for crossfade — only if free limit allows (instant fail → skip, no long wait)
     if (count >= 2) {
@@ -1188,7 +1282,7 @@
     return fallback || 8;
   }
 
-  async function handleVideo(prompt, resolution, duration, isRegen) {
+  async function handleVideo(prompt, resolution, duration, isRegen, baseImage) {
     const c = currentChat();
     if (!c) return;
     // support old call signature handleVideo(prompt, res, isRegen)
@@ -1263,7 +1357,7 @@
       if (!url) {
         // ---- Frame-based engine (always works, free) ----
         onProgress("Composing scene…");
-        const frames = await generateVideoFrames(scenePrompt, 2, cw, ch, onProgress);
+        const frames = await generateVideoFrames(scenePrompt, baseImage ? 1 : 2, cw, ch, onProgress, baseImage || null);
         const canvas = document.createElement("canvas");
         canvas.width = cw;
         canvas.height = ch;
@@ -1321,51 +1415,91 @@
   function openGallery() {
     const grid = $("#galleryGrid");
     const empty = $("#galleryEmpty");
-    const items = [];
-    chats.forEach((c) => (c.messages || []).forEach((m) => {
-      if (m.type === "image" || m.type === "video") {
+    const search = $("#galSearch");
+    let filter = "all";
+
+    const collect = () => {
+      const items = [];
+      const q = (search && search.value ? search.value : "").trim().toLowerCase();
+      chats.forEach((c) => (c.messages || []).forEach((m) => {
+        if (m.type !== "image" && m.type !== "video") return;
         if (m.grid && m.grid.length) {
           m.grid.filter(Boolean).forEach((g, i) => items.push({ url: g, kind: "image", prompt: (m.prompt || "") + " #" + (i + 1) }));
         } else if (m.mediaUrl) {
           items.push({ url: m.mediaUrl, kind: m.type, prompt: m.prompt || "" });
         }
-      }
-    }));
-    if (!items.length) {
-      grid.innerHTML = "";
-      empty.classList.remove("hidden");
-    } else {
-      empty.classList.add("hidden");
-      grid.innerHTML = items.map((it) => `
-        <div class="gallery-item" data-url="${escapeAttr(it.url)}" data-kind="${it.kind}" title="${escapeAttr(it.prompt)}">
-          ${it.kind === "video"
-            ? `<video src="${escapeAttr(it.url)}" muted preload="metadata"></video><span class="g-badge">VIDEO</span>`
-            : `<img src="${escapeAttr(it.url)}" alt="${escapeAttr(it.prompt)}" loading="lazy"><span class="g-badge">IMAGE</span>`}
-          <button class="g-dl">↓ Save</button>
-        </div>`).join("");
-      grid.querySelectorAll(".gallery-item").forEach((el) => {
-        el.addEventListener("click", async (e) => {
-          const url = el.dataset.url;
-          if (e.target.classList.contains("g-dl")) {
-            e.stopPropagation();
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `sea-ai-${el.dataset.kind}-${Date.now()}.${el.dataset.kind === "video" ? "webm" : "png"}`;
-            document.body.appendChild(a); a.click(); a.remove();
-            toast("Saved — SEA AI", "ok");
-            return;
-          }
-          if (el.dataset.kind === "video") {
-            openViewer(url); // shows img — for video open direct
-            window.open(url, "_blank", "noopener");
-          } else openViewer(url);
-        });
+      }));
+      return items.filter((it) => {
+        if (filter !== "all" && it.kind !== filter) return false;
+        if (q && !(it.prompt || "").toLowerCase().includes(q)) return false;
+        return true;
       });
+    };
+
+    const paint = () => {
+      const items = collect();
+      if (!items.length) {
+        grid.innerHTML = "";
+        empty.classList.remove("hidden");
+        empty.textContent = filter === "all" && !(search && search.value)
+          ? "No images or videos yet — generate some!"
+          : "Nothing matches this filter";
+      } else {
+        empty.classList.add("hidden");
+        grid.innerHTML = items.map((it) => `
+          <div class="gallery-item" data-url="${escapeAttr(it.url)}" data-kind="${it.kind}" title="${escapeAttr(it.prompt)}">
+            ${it.kind === "video"
+              ? `<video src="${escapeAttr(it.url)}" muted preload="metadata"></video><span class="g-badge">VIDEO</span>`
+              : `<img src="${escapeAttr(it.url)}" alt="${escapeAttr(it.prompt)}" loading="lazy"><span class="g-badge">IMAGE</span>`}
+            <button class="g-dl">↓ Save</button>
+          </div>`).join("");
+        grid.querySelectorAll(".gallery-item").forEach((el) => {
+          el.addEventListener("click", (e) => {
+            if (e.target.classList.contains("g-dl")) return;
+            openViewer(el.dataset.url);
+          });
+          const dl = el.querySelector(".g-dl");
+          if (dl) dl.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            const url = el.dataset.url;
+            try {
+              if (el.dataset.kind === "video" || url.startsWith("blob:")) {
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "sea-ai-" + el.dataset.kind + ".mp4";
+                document.body.appendChild(a); a.click(); a.remove();
+              } else {
+                const r = await fetch(url);
+                const b = await r.blob();
+                const u = URL.createObjectURL(b);
+                const a = document.createElement("a");
+                a.href = u; a.download = "sea-ai-image.png";
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(u), 3000);
+              }
+              toast("Saved — SEA AI", "ok");
+            } catch (_) { window.open(url, "_blank"); }
+          });
+        });
+      }
+    };
+
+    // wire filters (idempotent)
+    document.querySelectorAll(".gal-filter").forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll(".gal-filter").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        filter = b.dataset.f || "all";
+        paint();
+      };
+    });
+    if (search) {
+      search.oninput = () => paint();
+      search.value = "";
     }
-    openModal($("#galleryModal"));
+    paint();
   }
 
-  /* ---------- NOTIFICATIONS when reply done ---------- */
   function notifyReply(title, body) {
     try {
       if (!("Notification" in window)) return;
@@ -2118,6 +2252,10 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>', label: "Export chat as Markdown", hint: "", run: () => exportChat("md") },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>', label: "Export chat as Text", hint: "", run: () => exportChat("txt") },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1"/><path d="M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"/></svg>', label: "Export chat as JSON", hint: "", run: () => exportChat("json") },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h2M8 17h4M14 13h2M14 17h2"/></svg>', label: "Save chat as PDF", hint: "print", run: () => exportChat("pdf") },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', label: "Copy share link for this chat", hint: "", run: () => shareChatLink() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>', label: "Raise creativity (more imaginative)", hint: "", run: () => { creativity = Math.min(100, creativity + 15); const tr = $("#tempRange"); if (tr) tr.value = creativity; const tv = $("#tempVal"); if (tv) tv.textContent = creativity; save(); toast("Creativity → " + creativity, "ok"); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>', label: "Lower creativity (more focused)", hint: "", run: () => { creativity = Math.max(0, creativity - 15); const tr = $("#tempRange"); if (tr) tr.value = creativity; const tv = $("#tempVal"); if (tv) tv.textContent = creativity; save(); toast("Creativity → " + creativity, "ok"); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>', label: "Replay welcome voice", hint: "", run: () => speakWelcome() },
       ...Object.keys(PERSONAS).map((k) => ({
         ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8c3-4 6 4 10 0s7-4 10 0"/><path d="M2 14c3-4 6 4 10 0s7-4 10 0"/><path d="M2 20c3-4 6 4 10 0s7-4 10 0" opacity=".55"/></svg>',
@@ -2303,6 +2441,8 @@ print("POWERED BY SEA")`,
       model: modelSelect.value || "openai-fast",
       messages: msgs,
       stream: true,
+      // creativity slider: 0=focused … 70=balanced … 100=very imaginative
+      temperature: +(0.3 + (creativity / 100) * 1.1).toFixed(2),
       referrer: "sea-ai-app",
     };
 
@@ -2605,6 +2745,24 @@ print("POWERED BY SEA")`,
   // --- Advanced pack handlers ---
   micBtn.addEventListener("click", toggleMic);
   ttsBtn.addEventListener("click", () => setTts(!ttsOn));
+
+  // Creativity slider (Mega Pack 2)
+  (() => {
+    const tr = $("#tempRange");
+    const tv = $("#tempVal");
+    if (!tr) return;
+    tr.value = String(creativity);
+    if (tv) tv.textContent = String(creativity);
+    tr.addEventListener("input", () => {
+      creativity = parseInt(tr.value, 10) || 70;
+      if (tv) tv.textContent = String(creativity);
+      save();
+    });
+    tr.addEventListener("change", () => {
+      const label = creativity < 25 ? "Focused" : creativity < 60 ? "Balanced" : creativity < 85 ? "Creative" : "Wild";
+      toast(`Creativity → ${creativity} (${label})`, "ok");
+    });
+  })();
   modelSelect.addEventListener("change", () => {
     save();
     toast("Model → " + modelSelect.options[modelSelect.selectedIndex].text, "ok");
@@ -2682,7 +2840,86 @@ print("POWERED BY SEA")`,
   });
 
   /* ---------- Chat export ---------- */
+  function editUserMessage(m) {
+    const c = currentChat();
+    if (!c || streaming) return;
+    const idx = c.messages.indexOf(m);
+    if (idx < 0) return;
+    const text = (m.display || m.content || "").split("\n\n[Attached image")[0];
+    input.value = text;
+    autoGrow();
+    // truncate from this message (edit = re-send point)
+    c.messages.length = idx;
+    save();
+    renderMessages();
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    toast("Editing — modify & press Send", "ok");
+  }
+
+  function shareChatLink() {
+    const c = currentChat();
+    if (!c || !c.messages.length) { toast("Nothing to share", "err"); return; }
+    try {
+      const slim = {
+        t: c.title || "SEA AI Chat",
+        m: c.messages
+          .filter((m) => m.type !== "image" && m.type !== "video")
+          .slice(-40)
+          .map((m) => ({ r: m.role, c: String(m.display || m.content || "").slice(0, 3000) })),
+      };
+      const json = JSON.stringify(slim);
+      const b64 = btoa(unescape(encodeURIComponent(json)));
+      const url = location.origin + location.pathname + "#share=" + b64;
+      if (url.length > 18000) { toast("Chat too large for a link — export instead", "err"); return; }
+      navigator.clipboard.writeText(url).then(
+        () => toast("Share link copied — anyone can open this chat", "ok"),
+        () => { prompt("Copy this share link:", url); }
+      );
+    } catch (_) { toast("Could not build share link", "err"); }
+  }
+
+  function tryImportShareLink() {
+    if (!location.hash.startsWith("#share=")) return false;
+    try {
+      const b64 = location.hash.slice(7);
+      const json = decodeURIComponent(escape(atob(b64)));
+      const data = JSON.parse(json);
+      if (!data || !Array.isArray(data.m) || !data.m.length) return false;
+      const c = {
+        id: uid(),
+        title: (data.t || "Shared chat").slice(0, 60),
+        createdAt: Date.now(),
+        messages: data.m.map((m) => ({
+          role: m.r === "user" ? "user" : "assistant",
+          content: m.c,
+          display: m.c,
+          ts: Date.now(),
+        })),
+      };
+      chats.unshift(c);
+      activeId = c.id;
+      save();
+      renderHistory();
+      renderMessages();
+      history.replaceState(null, "", location.pathname + location.search);
+      toast("Shared chat imported", "ok");
+      return true;
+    } catch (_) {
+      toast("Invalid share link", "err");
+      return false;
+    }
+  }
+
   function exportChat(fmt) {
+    if (fmt === "share") { shareChatLink(); return; }
+    if (fmt === "pdf") {
+      const c = currentChat();
+      if (!c || !c.messages.length) { toast("Nothing to export", "err"); return; }
+      toast("Opening print dialog — choose Save as PDF", "ok");
+      setTimeout(() => window.print(), 350);
+      return;
+    }
     const c = currentChat();
     if (!c || !c.messages.length) { toast("Nothing to export", "err"); return; }
     let content = "", mime = "text/plain", ext = "txt";
@@ -2783,6 +3020,8 @@ print("POWERED BY SEA")`,
   else activeId = chats[0].id;
   renderHistory();
   renderMessages();
+  // Mega Pack 2: open shared chat link if present
+  setTimeout(() => { try { tryImportShareLink(); } catch (_) {} }, 60);
   // set default active swatch
   const curA1 = getComputedStyle(document.documentElement).getPropertyValue("--a1").trim();
   swatches.forEach((s) => s.classList.toggle("active", s.dataset.a1 === curA1));
