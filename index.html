@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261205-44" />
+  <link rel="stylesheet" href="styles.css?v=20261205-45" />
 </head>
 <body>
 
@@ -884,7 +884,7 @@ console.log("POWERED BY SEA");</textarea>
   <script>
 /* Auto-reload once when app.js build changes (kills stale SW/HTTP cache) */
 (function () {
-  var BUILD = "20261205-44";
+  var BUILD = "20261205-45";
   try {
     var prev = localStorage.getItem("sea_build");
     if (prev && prev !== BUILD) {
@@ -896,32 +896,19 @@ console.log("POWERED BY SEA");</textarea>
   } catch (e) {}
 })();
 </script>
-  <!-- ============ CUSTOM STUDIO PANEL (v44) ============ -->
-  <div id="customPanel" class="custom-panel hidden" role="dialog" aria-label="Custom UI studio" aria-hidden="true">
+  <!-- ============ CUSTOMISE YOUR AI PANEL (v45) ============ -->
+  <div id="customPanel" class="custom-panel hidden" role="dialog" aria-label="Customise your AI" aria-hidden="true">
     <div class="cp-head">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>
-      <strong>Custom Studio</strong>
-      <button id="customClose" class="icon-btn" aria-label="Close custom studio" title="Close">
+      <strong>Customise your AI</strong>
+      <button id="customClose" class="icon-btn" aria-label="Close" title="Close">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
     </div>
     <div class="cp-body">
-      <label class="cp-row"><span>Sidebar width</span>
-        <input id="cpSidebar" type="range" min="0" max="420" value="270" step="4">
-      </label>
-      <label class="cp-row"><span>UI size <em id="cpScaleVal">100%</em></span>
-        <input id="cpScale" type="range" min="55" max="130" value="100" step="5">
-      </label>
-      <label class="cp-row"><span>Topbar height</span>
-        <input id="cpTopbar" type="range" min="36" max="72" value="54" step="2">
-      </label>
-      <div class="cp-row cp-toggles">
-        <button id="cpToggleSidebar" class="chip" type="button">Hide sidebar</button>
-        <button id="cpToggleFooter" class="chip" type="button">Hide footer</button>
-        <button id="cpToggleTopbar" class="chip" type="button">Hide topbar</button>
-      </div>
+
       <div class="cp-label">Background</div>
-      <div class="cp-bgs" id="cpBgs" role="radiogroup" aria-label="Custom background">
+      <div class="cp-bgs" id="cpBgs" role="radiogroup" aria-label="Background presets">
         <button class="cp-bg active" data-bg="aurora" title="Aurora" aria-label="Aurora"></button>
         <button class="cp-bg" data-bg="sunset" title="Sunset" aria-label="Sunset"></button>
         <button class="cp-bg" data-bg="nebula" title="Nebula" aria-label="Nebula"></button>
@@ -930,11 +917,58 @@ console.log("POWERED BY SEA");</textarea>
         <button class="cp-bg" data-bg="ghost" title="Ghost" aria-label="Ghost"></button>
         <button class="cp-bg" data-bg="ocean" title="Ocean" aria-label="Ocean"></button>
       </div>
-      <div class="cp-hint">Drag the sidebar edge to resize &middot; changes save automatically</div>
+      <label class="cp-upload" for="cpBgFile">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Upload your photo <em>PNG · JPG · WEBP · GIF</em>
+        <input type="file" id="cpBgFile" accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif">
+      </label>
+      <button id="cpBgClear" class="chip cp-mini hidden" type="button">Remove custom photo</button>
+
+      <div class="cp-label">Elements <em>click · then drag on screen</em></div>
+      <div class="cp-el-list" id="cpElList" role="listbox" aria-label="UI elements"></div>
+
+      <div id="cpElEditor" class="cp-editor hidden">
+        <div class="cp-el-name" id="cpElName">Send button</div>
+        <label class="cp-row"><span>Size <em id="cpSizeVal">100%</em></span>
+          <input id="cpSize" type="range" min="40" max="220" value="100" step="5">
+        </label>
+        <label class="cp-row"><span>Opacity <em id="cpOpVal">100%</em></span>
+          <input id="cpOp" type="range" min="15" max="100" value="100" step="5">
+        </label>
+        <label class="cp-row"><span>Glow <em id="cpGlowVal">0</em></span>
+          <input id="cpGlow" type="range" min="0" max="60" value="0" step="2">
+        </label>
+        <label class="cp-row"><span>Corner <em id="cpRadVal">—</em></span>
+          <input id="cpRad" type="range" min="0" max="32" value="12" step="1">
+        </label>
+        <div class="cp-colors">
+          <label class="cp-color"><span>Fill</span><input type="color" id="cpFill" value="#22d3ee"></label>
+          <label class="cp-color"><span>Border</span><input type="color" id="cpBorder" value="#a855f7"></label>
+          <label class="cp-color"><span>Text</span><input type="color" id="cpText" value="#ffffff"></label>
+          <label class="cp-color"><span>Glow</span><input type="color" id="cpGlowC" value="#22d3ee"></label>
+        </div>
+        <div class="cp-label cp-sub">Gradient fills</div>
+        <div class="cp-grads" id="cpGrads">
+          <button class="cp-grad" data-g="linear-gradient(135deg,#22d3ee,#a855f7)" style="background:linear-gradient(135deg,#22d3ee,#a855f7)" title="Cyan Violet"></button>
+          <button class="cp-grad" data-g="linear-gradient(135deg,#ec4899,#f97316)" style="background:linear-gradient(135deg,#ec4899,#f97316)" title="Pink Orange"></button>
+          <button class="cp-grad" data-g="linear-gradient(135deg,#10b981,#06b6d4)" style="background:linear-gradient(135deg,#10b981,#06b6d4)" title="Emerald Cyan"></button>
+          <button class="cp-grad" data-g="linear-gradient(135deg,#8b5cf6,#ec4899)" style="background:linear-gradient(135deg,#8b5cf6,#ec4899)" title="Violet Pink"></button>
+          <button class="cp-grad" data-g="linear-gradient(135deg,#fbbf24,#f43f5e)" style="background:linear-gradient(135deg,#fbbf24,#f43f5e)" title="Amber Rose"></button>
+          <button class="cp-grad" data-g="linear-gradient(135deg,#0ea5e9,#14b8a6)" style="background:linear-gradient(135deg,#0ea5e9,#14b8a6)" title="Sky Teal"></button>
+          <button class="cp-grad" data-g="linear-gradient(135deg,#1e293b,#475569)" style="background:linear-gradient(135deg,#1e293b,#475569)" title="Slate"></button>
+          <button class="cp-grad" data-g="none" style="background:#0000" title="No fill">✕</button>
+        </div>
+        <button id="cpElReset" class="chip cp-mini" type="button">Reset this element</button>
+      </div>
+
+      <div class="cp-actions">
+        <button id="cpApply" class="cp-apply" type="button">Apply &amp; Save</button>
+        <button id="cpResetAll" class="chip" type="button">Reset all</button>
+      </div>
+      <div class="cp-hint">Pick an element → drag it anywhere on screen · size, colours &amp; glow live · Apply saves your theme</div>
     </div>
   </div>
-
-<script src="app.js?v=20261205-44"></script>
+<script src="app.js?v=20261205-45"></script>
   <script>
     // PWA: register service worker
     if ("serviceWorker" in navigator) {

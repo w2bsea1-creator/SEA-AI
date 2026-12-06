@@ -3447,17 +3447,6 @@ body.theme-ghost .modal-card{
 body.theme-ghost #sendBtn{
   box-shadow:0 0 22px rgba(34,211,238,.55), 0 0 44px rgba(168,85,247,.3) !important;
 }
-/* ---- GHOST: button positions shift ---- */
-body.theme-ghost #topMorePanel{ order:-1; } /* superpowers cluster jumps left */
-body.theme-ghost #composer{ padding-left:14px; }
-body.theme-ghost #attachBtn{ order:2; }       /* attach moves right of input visually via order */
-body.theme-ghost #input{ order:1; }
-body.theme-ghost #styleToggleBtn{ order:3; }
-body.theme-ghost #micBtn{ order:4; }
-body.theme-ghost #sendBtn{ order:5; margin-left:4px; }
-/* sidebar tools reorder */
-body.theme-ghost .tools-wrap{ order:-1; }
-
 /* ============================================================
    STAGE 2 — DEEP OCEAN (underwater SEA theme)
    ============================================================ */
@@ -3567,27 +3556,6 @@ body.theme-ocean .temp-pill{
   border-color:rgba(45,212,191,.55) !important;
   box-shadow:0 0 16px rgba(45,212,191,.3);
   background:rgba(45,212,191,.08) !important;
-}
-
-/* ---- OCEAN: button positions ---- */
-/* topbar: Discover first, Workspace tools early */
-body.theme-ocean .tb-cluster[aria-label="Discover"]{ order:-2; }
-body.theme-ocean .tb-cluster[aria-label="AI superpowers"]{ order:-1; }
-body.theme-ocean .tb-cluster[aria-label="Search & research"]{ order:0; }
-body.theme-ocean .tb-cluster[aria-label="Workspace tools"]{ order:1; }
-body.theme-ocean .tb-cluster[aria-label="Voice"]{ order:8; }
-body.theme-ocean .tb-cluster[aria-label="Export & save"]{ order:9; }
-/* composer: mic+send group left of input (diving-bell feel), attach right */
-body.theme-ocean #composer{ gap:8px; }
-body.theme-ocean #styleToggleBtn{ order:-1; }
-body.theme-ocean #micBtn{ order:0; }
-body.theme-ocean #sendBtn{ order:1; margin-left:2px; margin-right:2px; }
-body.theme-ocean #input{ order:2; }
-body.theme-ocean #attachBtn{ order:3; }
-/* sidebar */
-body.theme-ocean .tools-wrap{ order:-1; }
-body.theme-ocean #newChatBtn{
-  box-shadow:0 0 18px rgba(16,185,129,.4);
 }
 
 /* floating bubble particles (ocean only) */
@@ -3830,4 +3798,136 @@ body.theme-custom #sidebar::after:hover{
 @media (max-width:900px){
   .custom-panel{top:60px;right:8px;left:8px;width:auto}
   body.theme-custom #sidebar{width:min(var(--cp-sidebar-w), 82vw) !important;min-width:0 !important}
+}
+
+/* ---------- Customise your AI v2 (v45) ---------- */
+.cp-upload{
+  display:flex;align-items:center;gap:8px;justify-content:center;
+  padding:9px 10px;border-radius:10px;cursor:pointer;
+  border:1px dashed rgba(168,85,247,.55);
+  background:rgba(168,85,247,.12);
+  color:#e9d5ff;font-size:12px;font-weight:600;
+  transition:.15s;
+}
+.cp-upload:hover{
+  background:rgba(168,85,247,.25);
+  border-color:rgba(34,211,238,.7);
+  box-shadow:0 0 16px rgba(168,85,247,.35);
+}
+.cp-upload em{font-style:normal;font-weight:400;font-size:10px;color:var(--muted);margin-left:auto}
+.cp-upload input[type=file]{display:none}
+.cp-mini{font-size:11px;padding:5px 10px;align-self:flex-start}
+
+.cp-el-list{
+  display:flex;flex-direction:column;gap:4px;
+  max-height:150px;overflow:auto;
+  padding:6px;border-radius:10px;
+  background:rgba(0,0,0,.28);
+  border:1px solid rgba(255,255,255,.08);
+}
+.cp-el{
+  display:flex;align-items:center;gap:7px;
+  padding:6px 8px;border-radius:8px;
+  font-size:11.5px;color:var(--muted);
+  border:1px solid transparent;
+  cursor:pointer;background:transparent;
+  text-align:left;width:100%;
+}
+.cp-el:hover{background:rgba(255,255,255,.07);color:#fff}
+.cp-el.active{
+  background:linear-gradient(90deg, rgba(34,211,238,.25), rgba(168,85,247,.25));
+  border-color:rgba(34,211,238,.55);
+  color:#a5f3fc;
+}
+.cp-el .dot{width:7px;height:7px;border-radius:50%;background:var(--a1);flex:none;box-shadow:0 0 6px var(--a1)}
+.cp-el .grp{margin-left:auto;font-size:9.5px;opacity:.65;text-transform:uppercase;letter-spacing:.6px}
+
+.cp-editor{
+  display:flex;flex-direction:column;gap:9px;
+  padding:10px;border-radius:12px;
+  background:rgba(34,211,238,.06);
+  border:1px solid rgba(34,211,238,.3);
+}
+.cp-el-name{font-size:12px;font-weight:700;color:#a5f3fc;letter-spacing:.3px}
+.cp-label em{font-style:normal;font-weight:400;text-transform:none;letter-spacing:0;opacity:.75;font-size:10px}
+.cp-sub{margin-top:-2px}
+.cp-colors{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.cp-color{
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  font-size:9.5px;color:var(--muted);text-align:center;
+}
+.cp-color input[type=color]{
+  width:100%;height:28px;padding:0;border:1px solid rgba(255,255,255,.2);
+  border-radius:7px;cursor:pointer;background:transparent;
+}
+.cp-grads{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.cp-grad{
+  height:26px;border-radius:7px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.22);
+  font-size:11px;color:#fff;line-height:1;
+  transition:transform .12s;
+}
+.cp-grad:hover{transform:scale(1.14);border-color:#fff}
+.cp-actions{display:flex;gap:8px;align-items:center}
+.cp-apply{
+  flex:1;padding:10px 14px;border-radius:11px;border:none;cursor:pointer;
+  font-weight:800;font-size:13px;letter-spacing:.4px;color:#041018;
+  background:linear-gradient(135deg,#22d3ee,#a855f7,#ec4899);
+  background-size:200% 200%;
+  animation:applyShimmer 3s ease infinite;
+  box-shadow:0 0 20px rgba(168,85,247,.45);
+}
+.cp-apply:hover{transform:translateY(-1px);box-shadow:0 0 30px rgba(168,85,247,.7)}
+@keyframes applyShimmer{
+  0%,100%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+}
+
+/* ===== edit mode: drag targets on screen ===== */
+body.cp-editing [data-cp-el]{
+  cursor:grab;
+  outline:1.5px dashed rgba(34,211,238,.65);
+  outline-offset:3px;
+  transition:outline-color .15s, box-shadow .15s;
+}
+body.cp-editing [data-cp-el]:hover{
+  outline-color:#22d3ee;
+  box-shadow:0 0 18px rgba(34,211,238,.55) !important;
+}
+body.cp-editing [data-cp-el].cp-selected{
+  outline:2px solid #ec4899 !important;
+  box-shadow:0 0 24px rgba(236,72,153,.65) !important;
+}
+body.cp-editing [data-cp-el].cp-dragging{
+  cursor:grabbing;
+  opacity:.92;
+  outline:2px solid #fbbf24 !important;
+  box-shadow:0 0 30px rgba(251,191,36,.7) !important;
+  transition:none;
+  z-index:200 !important;
+}
+/* element placed with custom position */
+[data-cp-el].cp-placed{
+  position:fixed !important;
+  margin:0 !important;
+  z-index:96;
+}
+/* while custom theme active but not editing screen yet, still show placed */
+body.theme-custom [data-cp-el].cp-placed{
+  position:fixed !important;
+}
+body.cp-editing .custom-panel{pointer-events:auto}
+/* dim rest slightly while editing so targets pop */
+body.cp-editing #stage{filter:saturate(1.05)}
+
+/* custom uploaded photo background */
+body.theme-custom.cp-has-photo{
+  background-image:var(--cp-photo) !important;
+  background-size:cover !important;
+  background-position:center !important;
+  background-repeat:no-repeat !important;
+  background-attachment:fixed !important;
+}
+body.theme-custom.cp-has-photo::after{
+  background:rgba(4,6,16,.35) !important;
 }
