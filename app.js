@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-35";
+  const SEA_BUILD = "20261205-36";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1371,17 +1371,24 @@
   }
 
   /* ---------- Ghost next-prompt ---------- */
+  const INPUT_PLACEHOLDER = "Ask anything… or describe an image / video to generate";
   function setGhost(sug) {
     ghostSug = sug || "";
     const g = document.getElementById("ghostTip");
+    const comp = document.getElementById("composer");
     if (!g) return;
     if (ghostSug && !input.value.trim()) {
-      g.innerHTML = "Try: <b>" + escapeHtml(ghostSug) + "</b>";
+      g.innerHTML = '<span class="gt-label">Try:</span> <b>' + escapeHtml(ghostSug) + "</b>";
       g.classList.remove("hidden");
       g.setAttribute("aria-hidden", "false");
+      // v36 FIX: hide placeholder while ghost is visible — no more overlapping text
+      input.setAttribute("placeholder", "");
+      if (comp) comp.classList.add("ghost-on");
     } else {
       g.classList.add("hidden");
       g.setAttribute("aria-hidden", "true");
+      input.setAttribute("placeholder", INPUT_PLACEHOLDER);
+      if (comp) comp.classList.remove("ghost-on");
     }
   }
 

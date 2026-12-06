@@ -3150,16 +3150,21 @@ pre{max-width:100%}
 
 /* --- Ghost next-prompt (inline prediction) --- */
 .ghost-tip{
-  position:absolute;left:56px;right:110px;bottom:50%;
-  transform:translateY(50%);
+  position:absolute;left:74px;right:150px;
+  top:50%;
+  transform:translateY(-50%);
   pointer-events:none;
-  font-size:15px;line-height:1.5;
-  color:rgba(147,163,194,.45);
+  font-size:15.5px;line-height:1.6;
+  color:rgba(147,163,194,.5);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  z-index:2;
+  z-index:3;
+  padding:8px 0; /* match #input padding so text baselines align */
 }
 .ghost-tip.hidden{display:none !important}
-.ghost-tip b{color:rgba(34,211,238,.55);font-weight:600}
+.ghost-tip b{color:rgba(34,211,238,.6);font-weight:600}
+.gt-label{color:rgba(147,163,194,.4);font-weight:600}
+/* v36 FIX: when ghost is up, placeholder must not render underneath it */
+#composer.ghost-on #input::placeholder{color:transparent !important}
 #composer{position:relative}
 
 /* --- Agent button active state --- */
@@ -3194,7 +3199,7 @@ pre{max-width:100%}
 
 @media (max-width:900px){
   .stat-hud{top:6px;right:6px;padding:4px 8px;font-size:10px}
-  .ghost-tip{left:44px;right:90px;font-size:14px}
+  .ghost-tip{left:60px;right:120px;font-size:14px}
   .url-chip-bar{font-size:11.5px;padding:6px 9px}
 }
 @media (max-width:520px){
