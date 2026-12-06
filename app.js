@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-33";
+  const SEA_BUILD = "20261205-34";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1682,6 +1682,66 @@
         setAgent(!agentOn);
       }
     }, true);
+  })();
+
+  /* ---------- All Functions directory (v34) ---------- */
+  (function bindFuncsDir() {
+    const openFuncs = () => { closeSidebar(); openModal($("#funcsModal")); };
+    const fb = document.getElementById("funcsBtn");
+    if (fb) fb.addEventListener("click", openFuncs);
+    const ft = document.getElementById("funcsToolBtn");
+    if (ft) ft.addEventListener("click", () => {
+      try {
+        const menu = document.getElementById("toolsMenu");
+        const tog = document.getElementById("toolsToggle");
+        if (menu) menu.classList.remove("open");
+        if (tog) tog.setAttribute("aria-expanded", "false");
+      } catch (_) {}
+      openFuncs();
+    });
+
+    // Card actions — run inside try/catch so one bad action never breaks the modal
+    const grid = document.getElementById("funcsGrid");
+    if (grid) grid.addEventListener("click", (e) => {
+      const card = e.target.closest(".func-card");
+      if (!card) return;
+      const fn = card.dataset.func || "";
+      try {
+        switch (fn) {
+          case "newchat": closeModal($("#funcsModal")); newChat(); break;
+          case "agent": closeModal($("#funcsModal")); setAgent(!agentOn); break;
+          case "magic": closeModal($("#funcsModal")); input.focus(); magicPrompt(); break;
+          case "url": closeModal($("#funcsModal")); input.focus(); toast("Paste any link in the chat — a “Read & chat” chip will appear", "ok"); break;
+          case "research": closeModal($("#funcsModal")); setResearch(!researchOn); break;
+          case "web": closeModal($("#funcsModal")); setWeb(!webOn); break;
+          case "call": closeModal($("#funcsModal")); startCall(); break;
+          case "tts": closeModal($("#funcsModal")); ttsBtn.click(); break;
+          case "mic": closeModal($("#funcsModal")); micBtn.click(); break;
+          case "image": closeModal($("#funcsModal")); input.focus(); toast("Describe the image you want — e.g. “a neon dolphin over a cyber city”", "ok"); break;
+          case "video": closeModal($("#funcsModal")); input.focus(); toast("Describe the video — e.g. “ocean waves at sunset, 8 seconds”", "ok"); break;
+          case "gallery": closeModal($("#funcsModal")); openGallery(); break;
+          case "studio": closeModal($("#funcsModal")); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); break;
+          case "chain": closeModal($("#funcsModal")); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); setTimeout(() => { const t = document.querySelector('.stab[data-tab="chain"]'); if (t) t.click(); }, 60); break;
+          case "remind": closeModal($("#funcsModal")); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); setTimeout(() => { const t = document.querySelector('.stab[data-tab="remind"]'); if (t) t.click(); }, 60); break;
+          case "cmdk": closeModal($("#funcsModal")); openCmdk(); break;
+          case "export": closeModal($("#funcsModal")); exportBtn.click(); break;
+          case "projects": closeModal($("#funcsModal")); openProjectsManager(); break;
+          case "memory": closeModal($("#funcsModal")); openModal($("#memoryModal")); break;
+          case "stats": closeModal($("#funcsModal")); renderDashboard(); openModal(dashModal); break;
+          case "prompts": closeModal($("#funcsModal")); renderPrompts(); openModal($("#promptModal")); break;
+          case "shortcuts": closeModal($("#funcsModal")); openModal($("#shortcutsModal")); break;
+          case "style": closeModal($("#funcsModal")); { const st = document.getElementById("styleToggleBtn"); if (st) st.click(); } break;
+          case "sidebar": closeModal($("#funcsModal")); toggleSidebar(); break;
+          case "hero": closeModal($("#funcsModal")); { const ht = document.getElementById("heroToggleBtn"); if (ht) ht.click(); } break;
+          default: closeModal($("#funcsModal"));
+        }
+      } catch (err) {
+        console.error("funcs action failed:", fn, err);
+        closeModal($("#funcsModal"));
+        toast("Opened — check the topbar or sidebar", "ok");
+      }
+    });
+
   })();
 
   /* ---------- Style bar toggle (composer button next to mic) ---------- */
@@ -4392,6 +4452,7 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', label: "URL Chat — read a webpage", hint: "paste a link → Read & chat", run: () => { input.focus(); toast("Paste any link in the chat — a Read & chat chip will appear", "ok"); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>', label: "Magic Prompt", hint: "AI upgrades your prompt", run: () => { magicPrompt(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 4-6"/></svg>', label: "Toggle live stats HUD", hint: "ms · tokens · speed", run: () => { setHud(!hudOn); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', label: "All functions — full directory", hint: "every tool in one place", run: () => { closeSidebar(); openModal($("#funcsModal")); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>', label: "Open SEA AI Studio (Knowledge / Personas / Data / Reminders / Chains)", hint: "", run: () => { closeSidebar(); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>', label: "Add document to Knowledge Base", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="kb"]'); if (t) t.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>', label: "Create custom persona", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="persona"]'); if (t) t.click(); } },

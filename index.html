@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261205-33" />
+  <link rel="stylesheet" href="styles.css?v=20261205-34" />
 </head>
 <body>
 
@@ -169,6 +169,10 @@
                 <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                 <span>URL chat</span>
               </button>
+              <button id="funcsToolBtn" class="side-tool tool-item" title="See every SEA AI feature in one place">
+                <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                <span>All functions</span>
+              </button>
             </div>
           </div>
         </div>
@@ -220,6 +224,11 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>
         </button>
         <div id="topMorePanel" class="top-more-panel">
+        <div class="tb-cluster" role="group" aria-label="Discover">
+          <button id="funcsBtn" class="icon-btn funcs-btn" title="All functions — see everything SEA AI can do" aria-label="All functions" aria-haspopup="dialog">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </button>
+        </div>
         <div class="tb-cluster" role="group" aria-label="Search & research">
           <button id="webBtn" class="icon-btn" title="Live web search: OFF" aria-label="Toggle live web search" aria-pressed="false">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
@@ -636,6 +645,127 @@ console.log("POWERED BY SEA");</textarea>
     </div>
   </div>
 
+  <!-- ============ MEGA PACK 7+: ALL FUNCTIONS DIRECTORY ============ -->
+  <div id="funcsModal" class="modal" aria-hidden="true">
+    <div class="modal-card funcs-card" role="dialog" aria-label="All SEA AI functions">
+      <div class="modal-head">
+        <h3><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> All functions</h3>
+        <button class="modal-close" data-close="funcsModal" aria-label="Close">✕</button>
+      </div>
+      <div class="funcs-sub">Every tool, trick and superpower in SEA AI — tap any card to open it.</div>
+      <div class="funcs-grid" id="funcsGrid">
+
+        <div class="funcs-cat">Chat &amp; AI</div>
+        <button class="func-card" data-func="newchat">
+          <span class="fc-ico" style="--fc:#22d3ee"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+          <span class="fc-txt"><b>New chat</b><i>Start a fresh conversation · Ctrl+Shift+N</i></span>
+        </button>
+        <button class="func-card" data-func="agent">
+          <span class="fc-ico" style="--fc:#a855f7"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg></span>
+          <span class="fc-txt"><b>Agent Mode</b><i>Plan → search → answer, step by step · Ctrl+Shift+A</i></span>
+        </button>
+        <button class="func-card" data-func="magic">
+          <span class="fc-ico" style="--fc:#fbbf24"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg></span>
+          <span class="fc-txt"><b>Magic Prompt</b><i>AI upgrades your prompt before you send</i></span>
+        </button>
+        <button class="func-card" data-func="url">
+          <span class="fc-ico" style="--fc:#34d399"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+          <span class="fc-txt"><b>URL Chat</b><i>Paste any link — SEA reads the page for you</i></span>
+        </button>
+        <button class="func-card" data-func="research">
+          <span class="fc-ico" style="--fc:#38bdf8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
+          <span class="fc-txt"><b>Deep Research</b><i>Cited multi-source answers · Ctrl+Shift+R</i></span>
+        </button>
+        <button class="func-card" data-func="web">
+          <span class="fc-ico" style="--fc:#fb923c"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></span>
+          <span class="fc-txt"><b>Live Web Search</b><i>Real-time web context in answers · Ctrl+Shift+W</i></span>
+        </button>
+        <button class="func-card" data-func="call">
+          <span class="fc-ico" style="--fc:#f472b6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z"/></svg></span>
+          <span class="fc-txt"><b>Voice Call</b><i>Talk to SEA AI hands-free</i></span>
+        </button>
+        <button class="func-card" data-func="tts">
+          <span class="fc-ico" style="--fc:#e879f9"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span>
+          <span class="fc-txt"><b>Read Aloud</b><i>Speak every reply · Ctrl+Shift+V</i></span>
+        </button>
+        <button class="func-card" data-func="mic">
+          <span class="fc-ico" style="--fc:#2dd4bf"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></span>
+          <span class="fc-txt"><b>Voice Input</b><i>Speak your prompt instead of typing</i></span>
+        </button>
+
+        <div class="funcs-cat">Create &amp; Studio</div>
+        <button class="func-card" data-func="image">
+          <span class="fc-ico" style="--fc:#c084fc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></span>
+          <span class="fc-txt"><b>Image Generation</b><i>Describe any picture — SEA draws it</i></span>
+        </button>
+        <button class="func-card" data-func="video">
+          <span class="fc-ico" style="--fc:#f87171"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg></span>
+          <span class="fc-txt"><b>Video Generation</b><i>Text → video with sound · 480/720/1080</i></span>
+        </button>
+        <button class="func-card" data-func="gallery">
+          <span class="fc-ico" style="--fc:#fbbf24"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/></svg></span>
+          <span class="fc-txt"><b>Gallery</b><i>All your images &amp; videos in one place</i></span>
+        </button>
+        <button class="func-card" data-func="studio">
+          <span class="fc-ico" style="--fc:#22d3ee"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg></span>
+          <span class="fc-txt"><b>SEA Studio</b><i>Knowledge · Personas · Data · Reminders · Chains</i></span>
+        </button>
+        <button class="func-card" data-func="chain">
+          <span class="fc-ico" style="--fc:#a3e635"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1-1"/></svg></span>
+          <span class="fc-txt"><b>Prompt Chains</b><i>Run multi-step workflows in one click</i></span>
+        </button>
+        <button class="func-card" data-func="remind">
+          <span class="fc-ico" style="--fc:#fb923c"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+          <span class="fc-txt"><b>Smart Reminders</b><i>SEA remembers to remind you on time</i></span>
+        </button>
+
+        <div class="funcs-cat">Power tools</div>
+        <button class="func-card" data-func="cmdk">
+          <span class="fc-ico" style="--fc:#a855f7"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6z"/></svg></span>
+          <span class="fc-txt"><b>Command Palette</b><i>Jump to anything instantly · Ctrl+K</i></span>
+        </button>
+        <button class="func-card" data-func="export">
+          <span class="fc-ico" style="--fc:#34d399"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></span>
+          <span class="fc-txt"><b>Export Chat</b><i>Markdown · TXT · JSON · HTML · PDF · Share</i></span>
+        </button>
+        <button class="func-card" data-func="projects">
+          <span class="fc-ico" style="--fc:#38bdf8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h6l2 2h10v10H3V7z"/></svg></span>
+          <span class="fc-txt"><b>Projects</b><i>Group chats for work, study, clients</i></span>
+        </button>
+        <button class="func-card" data-func="memory">
+          <span class="fc-ico" style="--fc:#e879f9"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a5 5 0 0 1 5 5c0 2-1 3-1 5H8c0-2-1-3-1-5a5 5 0 0 1 5-5z"/><path d="M9 18h6M10 21h4"/></svg></span>
+          <span class="fc-txt"><b>Memory Manager</b><i>See &amp; edit what SEA remembers about you</i></span>
+        </button>
+        <button class="func-card" data-func="stats">
+          <span class="fc-ico" style="--fc:#fbbf24"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 4-6"/></svg></span>
+          <span class="fc-txt"><b>Usage Dashboard</b><i>Stats, charts &amp; activity heatmap</i></span>
+        </button>
+        <button class="func-card" data-func="prompts">
+          <span class="fc-ico" style="--fc:#f472b6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h10"/></svg></span>
+          <span class="fc-txt"><b>Starter Prompts</b><i>Browse ready-made prompt templates</i></span>
+        </button>
+        <button class="func-card" data-func="shortcuts">
+          <span class="fc-ico" style="--fc:#94a3b8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg></span>
+          <span class="fc-txt"><b>Keyboard Shortcuts</b><i>Every hotkey in one list · Ctrl+/</i></span>
+        </button>
+        <button class="func-card" data-func="style">
+          <span class="fc-ico" style="--fc:#22d3ee"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></span>
+          <span class="fc-txt"><b>Style Bar</b><i>Switch multi-color theme accents</i></span>
+        </button>
+        <button class="func-card" data-func="sidebar">
+          <span class="fc-ico" style="--fc:#94a3b8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></span>
+          <span class="fc-txt"><b>Sidebar</b><i>Show / hide chat history · Ctrl+B</i></span>
+        </button>
+        <button class="func-card" data-func="hero">
+          <span class="fc-ico" style="--fc:#a855f7"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
+          <span class="fc-txt"><b>Welcome Screen</b><i>Show or hide the hero welcome card</i></span>
+        </button>
+
+      </div>
+      <div class="funcs-foot">Tip: press <kbd>Ctrl</kbd>+<kbd>K</kbd> for the command palette — everything here is searchable there too.</div>
+    </div>
+  </div>
+
   <!-- ============ MEGA PACK 5: SHORTCUTS ============ -->
   <div id="shortcutsModal" class="modal" aria-hidden="true">
     <div class="modal-card shortcuts-card" role="dialog" aria-label="Keyboard shortcuts">
@@ -747,7 +877,7 @@ console.log("POWERED BY SEA");</textarea>
   <script>
 /* Auto-reload once when app.js build changes (kills stale SW/HTTP cache) */
 (function () {
-  var BUILD = "20261205-33";
+  var BUILD = "20261205-34";
   try {
     var prev = localStorage.getItem("sea_build");
     if (prev && prev !== BUILD) {
@@ -759,7 +889,7 @@ console.log("POWERED BY SEA");</textarea>
   } catch (e) {}
 })();
 </script>
-<script src="app.js?v=20261205-33"></script>
+<script src="app.js?v=20261205-34"></script>
   <script>
     // PWA: register service worker
     if ("serviceWorker" in navigator) {
