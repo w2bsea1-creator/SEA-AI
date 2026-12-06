@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-37";
+  const SEA_BUILD = "20261205-38";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -89,6 +89,9 @@
   const LS_CHAINS = "sea_ai_chains_v1";
   const LS_HERO = "sea_ai_hero_v1";
   let agentOn = false;      // Mega Pack 7: agent mode
+  let rlUntil = 0;          // v38: free-tier cooldown end (ms epoch)
+  let rlSecs = 45;          // v38: cooldown length in seconds
+  let rlProxyUntil = 0;     // v38: /api/ask (Vercel IP) rate-limited — prefer direct next
   let pageCtx = null;       // Mega Pack 7: loaded webpage for URL-chat
   let ghostSug = "";        // Mega Pack 7: ghost next-prompt
   let hudOn = false;        // Mega Pack 7: live stat HUD
@@ -144,6 +147,56 @@
     // English: "who is sea" / "whos sea" / "who's sea" / "who are sea"
     if (/\bwho\s*(?:'s|s| is| are)?\s+sea\b/.test(t)) return SEA_INTRO_EN;
     return null;
+  }
+
+  /* ---------- v38: instant local answers + free-tier cooldown UX ---------- */
+  function cooldownMsg() {
+    const s = Math.max(1, Math.ceil((rlUntil - Date.now()) / 1000));
+    return "🌊 **Free-tier cooldown** — SEA AI sends **1 reply every " + rlSecs + "s** per IP.\n\nYour next full answer unlocks in **~" + s + "s**. Ask again then — or connect a Pollinations API key for unlimited replies.";
+  }
+  function matchLocalQuick(raw) {
+    const t = String(raw || "").toLowerCase().replace(/[?!,;:"'()]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!t) return null;
+    // identity
+    if (/\b(who are you|who r u|what is your name|what's your name|tum kon ho|ap kaun ho|who am i talking to)\b/.test(t)) return SEA_INTRO_EN;
+    if (/\bwhat can you do|what do you do|your features|tum kya kar sakte ho|help me start|what should i ask\b/.test(t)) {
+      return "🌊 I'm **SEA AI** — here's what I can do right now:\n\n- **Chat** on any topic (fast, 5s answers)\n- **Image & video** generation from text\n- **Agent Mode** — plan → search → answer\n- **URL Chat** — paste a link, I read it\n- **Deep Research** with cited sources\n- **Voice call, TTS, memories, reminders**\n\nType anything, or press **Ctrl+K** for the full command palette. (Full replies resume after the ~" + Math.max(1, Math.ceil((rlUntil - Date.now()) / 1000)) + "s free-tier cooldown.)";
+    }
+    if (/^(hi|hello|hey|salam|assalam|yo|hlo|heyy)\b/.test(t)) {
+      return "Hey! 👋 I'm **SEA AI** 🌊 — quick replies work even during cooldown.\n\nAsk me anything; full-speed answers resume in **~" + Math.max(1, Math.ceil((rlUntil - Date.now()) / 1000)) + "s**.";
+    }
+    return null;
+  }
+  function rateLimitedLocalOrMsg(res) {
+    // parse "Retry after 44s" from Pollinations FREE_LIMIT body
+    let secs = 45;
+    try {
+      // body may already be consumed — best effort
+      if (res && typeof res.clone === "function") {
+        // sync path can't await here; callers pass parsed secs via setRlFromText
+      }
+    } catch (_) {}
+    const lastU = (() => {
+      try {
+        const c = currentChat();
+        if (!c) return "";
+        const m = [...c.messages].reverse().find((x) => x.role === "user" && !x.pending);
+        return (m && (m.display || m.content)) || "";
+      } catch (_) { return ""; }
+    })();
+    const local = matchLocalQuick(lastU);
+    if (local) return local;
+    return cooldownMsg();
+  }
+  function setRlFromText(txt) {
+    let secs = 45;
+    try {
+      const m = String(txt || "").match(/(\d+)\s*s\b/i);
+      if (m) secs = Math.min(120, Math.max(5, parseInt(m[1], 10)));
+    } catch (_) {}
+    rlSecs = secs;
+    rlUntil = Date.now() + secs * 1000;
+    return secs;
   }
 
   const PERSONAS = {
@@ -4654,12 +4707,14 @@ print("POWERED BY SEA")`,
   // → wait 10s and retry once before giving up on this endpoint.
   async function fetchWithRetry(url, opts, onWait) {
     let res = await fetch(url, opts);
+    // v38: 402 FREE_LIMIT (1 reply / 45s) — never blind-wait; caller handles instantly
+    if (res.status === 402) return res;
     if (res.status === 503 || res.status === 429) {
       try { res.body && res.body.cancel(); } catch (_) {}
       if (onWait) { try { onWait(); } catch (_) {} }
-      // abort-aware wait — never outlives the 5s answer deadline
+      // short abort-aware wait (2s) — stays inside the 5s soft / 12s hard budget
       await new Promise((resolve, reject) => {
-        const t = setTimeout(resolve, 10000);
+        const t = setTimeout(resolve, 2000);
         if (opts.signal) {
           if (opts.signal.aborted) {
             clearTimeout(t);
@@ -4681,6 +4736,18 @@ print("POWERED BY SEA")`,
   }
 
   async function askAI(history, webSources, opts) {
+    // v38: free-tier cooldown active → instant local answer, zero network wait
+    if (Date.now() < rlUntil) {
+      const lastU = (() => {
+        try {
+          const m = [...(history || [])].reverse().find((x) => x.role === "user");
+          return (m && m.content) || "";
+        } catch (_) { return ""; }
+      })();
+      const local = matchLocalQuick(lastU);
+      if (local) return local;
+      return cooldownMsg();
+    }
     abortCtrl = new AbortController();
     // ===== v37: soft 5s (partial paint) + background complete + ultra retry (hard 12s) =====
     const SOFT_MS = 5000;
@@ -4756,9 +4823,12 @@ print("POWERED BY SEA")`,
       referrer: "sea-ai-app",
     };
 
-    // Endpoints: same-origin proxy first (preview/Vercel), then direct (plain static hosts)
-    const endpoints = ["/api/ask", "https://text.pollinations.ai/openai"];
+    // Endpoints: proxy first — unless its IP is cooling (v38), then direct user IP first
+    const endpoints = Date.now() < rlProxyUntil
+      ? ["https://text.pollinations.ai/openai", "/api/ask"]
+      : ["/api/ask", "https://text.pollinations.ai/openai"];
     let lastErr = null;
+    let sawFreeLimit = false;
     // Live buffer: paints at soft 5s, keeps updating in background until complete
     let full = "";
     let think = "";
@@ -4786,6 +4856,10 @@ print("POWERED BY SEA")`,
             body: JSON.stringify(ultraBody),
             signal: abortCtrl.signal,
           });
+          if (res.status === 402) {
+            // cooldown already set by main path — don't retry other eps
+            return null;
+          }
           if (!res.ok) continue;
           const j = await res.json();
           const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
@@ -4845,6 +4919,17 @@ print("POWERED BY SEA")`,
                 abortCtrl = new AbortController(); // fresh controller for retry
                 const ultra = await ultraFastRetry();
                 if (ultra) return ultra;
+                if (Date.now() < rlUntil || sawFreeLimit) {
+                  const lastU = (() => {
+                    try {
+                      const m = [...(history || [])].reverse().find((x) => x.role === "user");
+                      return (m && m.content) || "";
+                    } catch (_) { return ""; }
+                  })();
+                  const local = matchLocalQuick(lastU);
+                  if (local) return local;
+                  return cooldownMsg();
+                }
                 return "⏱️ SEA AI is taking longer than usual — please try again.";
               }
               continue; // pendingRead stays valid; next loop awaits it directly
@@ -4882,6 +4967,16 @@ print("POWERED BY SEA")`,
             const ultra = await ultraFastRetry();
             if (ultra) return ultra;
           }
+        } else if (res.status === 402) {
+          // FREE_LIMIT: parse cooldown, prefer other IP, instant local fallback
+          sawFreeLimit = true;
+          try {
+            const txt = await res.text();
+            setRlFromText(txt);
+            if (endpoint === "/api/ask") rlProxyUntil = Date.now() + rlSecs * 1000;
+          } catch (_) { rlSecs = 45; rlUntil = Date.now() + 45000; }
+          lastErr = new Error("free limit");
+          continue; // try other endpoint (different IP) — if none works, fall through below
         } else if (res.status === 404) {
           lastErr = new Error("proxy missing (404)");
           continue;
@@ -4918,6 +5013,14 @@ print("POWERED BY SEA")`,
           const j = await res2.json();
           const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
           if (txt) { full = txt; return txt; }
+        } else if (res2.status === 402) {
+          sawFreeLimit = true;
+          try {
+            const txt = await res2.text();
+            setRlFromText(txt);
+            if (endpoint === "/api/ask") rlProxyUntil = Date.now() + rlSecs * 1000;
+          } catch (_) { rlSecs = 45; rlUntil = Date.now() + 45000; }
+          lastErr = new Error("free limit");
         } else {
           lastErr = new Error("AI request failed (" + res2.status + ")");
         }
@@ -4937,6 +5040,19 @@ print("POWERED BY SEA")`,
 
     // Fell through all endpoints with nothing
     if (full) return full;
+    // v38: free-tier limit hit → instant local answer / clear cooldown card (NO hang, NO vague error)
+    if (sawFreeLimit || Date.now() < rlUntil) {
+      if (Date.now() >= rlUntil) { rlSecs = 45; rlUntil = Date.now() + 45000; }
+      const lastU = (() => {
+        try {
+          const m = [...(history || [])].reverse().find((x) => x.role === "user");
+          return (m && m.content) || "";
+        } catch (_) { return ""; }
+      })();
+      const local = matchLocalQuick(lastU);
+      if (local) return local;
+      return cooldownMsg();
+    }
     if (!hardFired) {
       abortCtrl = new AbortController();
       const ultra = await ultraFastRetry();
