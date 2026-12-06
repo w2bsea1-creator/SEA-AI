@@ -1668,3 +1668,165 @@ img.gen-media{background:linear-gradient(110deg,rgba(255,255,255,.04) 30%,rgba(2
 .dash-card .dash-foot{position:sticky;bottom:0;background:rgba(10,13,26,.98);padding-top:10px}
 /* safety: any long modal body */
 #chatSetModal .modal-card{max-height:86vh;overflow-y:auto}
+
+
+/* ================= MEGA PACK 5 — SEA AI STUDIO ================= */
+
+/* --- Split stage: chat + live canvas --- */
+#stage{flex:1;display:flex;min-height:0;overflow:hidden;position:relative}
+#chat{flex:1;min-width:0}
+#canvasPane{
+  width:min(520px,46vw);min-width:300px;
+  border-left:1px solid var(--border);
+  background:rgba(7,9,20,.72);backdrop-filter:blur(12px);
+  display:flex;flex-direction:column;overflow:hidden;
+  animation:canvasIn .28s cubic-bezier(.2,.9,.3,1);
+}
+#canvasPane.hidden{display:none}
+@keyframes canvasIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.canvas-head{
+  display:flex;align-items:center;gap:8px;
+  padding:10px 12px;border-bottom:1px solid var(--border);
+  background:rgba(10,13,26,.9);flex:0 0 auto;
+}
+.canvas-dot{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--a1),var(--a3));box-shadow:0 0 10px var(--a1);animation:pulseDot 1.6s ease-in-out infinite}
+@keyframes pulseDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.85)}}
+.canvas-title{flex:1;font-size:13px;font-weight:800;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.canvas-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.canvas-actions .mini-btn{font-size:11px;padding:4px 8px}
+#canvasFrame{flex:1;width:100%;border:0;background:#fff;min-height:0}
+#canvasEditor{
+  flex:1;width:100%;border:0;outline:none;resize:none;min-height:0;
+  background:#0b1020;color:#dbe7ff;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  padding:14px;tab-size:2;
+}
+#canvasEditor.hidden{display:none}
+.canvas-edit-bar{
+  display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border);
+  background:rgba(10,13,26,.95);flex:0 0 auto;
+}
+.canvas-edit-bar.hidden{display:none}
+.canvas-edit-bar .btn-grad,.canvas-edit-bar .gen-btn{flex:1;padding:9px 12px}
+.code-btn.canvas{border-color:color-mix(in srgb,var(--a1) 50%,transparent);color:var(--a1)}
+.code-btn.canvas:hover{background:color-mix(in srgb,var(--a1) 18%,transparent)}
+
+/* --- Projects bar --- */
+.project-bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 2px}
+.project-bar:empty{display:none}
+.pchip{
+  display:inline-flex;align-items:center;gap:6px;
+  border:1px solid var(--border);background:var(--panel);
+  color:var(--muted);font-size:11.5px;font-weight:700;
+  padding:5px 10px;border-radius:999px;cursor:pointer;transition:.15s;
+  max-width:100%;
+}
+.pchip:hover{color:var(--text);border-color:color-mix(in srgb,var(--a1) 45%,transparent)}
+.pchip.active{
+  background:color-mix(in srgb,var(--pc,var(--a1)) 18%,transparent);
+  border-color:color-mix(in srgb,var(--pc,var(--a1)) 55%,transparent);
+  color:var(--text);
+}
+.pchip .pdot{width:8px;height:8px;border-radius:50%;background:var(--pc,var(--a1));box-shadow:0 0 6px var(--pc,var(--a1));flex:0 0 auto}
+.pchip.add{border-style:dashed}
+.pchip .px{opacity:.55;font-size:12px;line-height:1;padding:0 2px}
+.pchip .px:hover{opacity:1;color:#f87171}
+
+/* --- Deep Research active --- */
+#researchBtn.active-tts{
+  background:color-mix(in srgb,#a855f7 22%,transparent);
+  border-color:color-mix(in srgb,#a855f7 55%,transparent);
+  color:#d8b4fe;box-shadow:0 0 14px color-mix(in srgb,#a855f7 35%,transparent);
+}
+#researchBtn.active-tts svg{animation:resSpin 2.4s linear infinite}
+@keyframes resSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+/* --- Memory manager --- */
+.memory-card{max-width:560px;width:min(560px,94vw);max-height:86vh;display:flex;flex-direction:column}
+.mem-save-row{display:flex;gap:8px;padding:14px 16px 8px}
+.mem-save-row input{
+  flex:1;background:rgba(0,0,0,.3);border:1px solid var(--border);
+  border-radius:10px;color:var(--text);padding:10px 12px;font-size:13.5px;outline:none;
+}
+.mem-save-row input:focus{border-color:var(--a1)}
+.mem-save-row .btn-grad{white-space:nowrap;padding:10px 14px}
+.memory-list{flex:1;overflow-y:auto;padding:6px 16px 10px;display:flex;flex-direction:column;gap:8px;min-height:80px}
+.mem-item{
+  display:flex;align-items:center;gap:10px;
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:12px;padding:10px 12px;font-size:13px;color:var(--text);
+}
+.mem-item span{flex:1;min-width:0;word-break:break-word}
+.mem-item button{
+  border:none;background:transparent;color:var(--muted);cursor:pointer;
+  padding:4px 7px;border-radius:7px;transition:.15s;flex:0 0 auto;
+}
+.mem-item button:hover{color:#f87171;background:rgba(248,113,113,.14)}
+.mem-foot{padding:10px 16px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)}
+.mem-foot .gen-btn{font-size:12.5px;padding:8px 14px}
+#memoryModal .empty-mini,#projectModal .empty-mini{padding:16px}
+
+/* --- Projects manager --- */
+.project-card{max-width:560px;width:min(560px,94vw);max-height:86vh;display:flex;flex-direction:column}
+.proj-form{padding:14px 16px 6px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--border)}
+.proj-form input,.proj-form textarea{
+  background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:10px;
+  color:var(--text);padding:10px 12px;font-size:13.5px;outline:none;resize:vertical;font-family:inherit;
+}
+.proj-form input:focus,.proj-form textarea:focus{border-color:var(--a1)}
+.proj-colors{display:flex;gap:8px}
+.proj-color{
+  width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.25);
+  background:var(--c);cursor:pointer;transition:.15s;padding:0;
+}
+.proj-color.active{transform:scale(1.18);border-color:#fff;box-shadow:0 0 10px var(--c)}
+.proj-form .btn-grad{align-self:flex-start;padding:9px 16px}
+.project-list{flex:1;overflow-y:auto;padding:10px 16px;display:flex;flex-direction:column;gap:8px;min-height:70px}
+.proj-item{
+  display:flex;align-items:center;gap:10px;
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:12px;padding:11px 12px;cursor:pointer;transition:.15s;
+}
+.proj-item:hover{border-color:color-mix(in srgb,var(--pc,var(--a1)) 50%,transparent);background:var(--panel2)}
+.proj-item .pdot{width:10px;height:10px;border-radius:50%;background:var(--pc);box-shadow:0 0 8px var(--pc);flex:0 0 auto}
+.proj-item .pmain{flex:1;min-width:0}
+.proj-item .pname{font-size:13.5px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proj-item .pmeta{font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proj-item .pact{
+  border:none;background:transparent;color:var(--muted);cursor:pointer;
+  padding:5px 8px;border-radius:8px;transition:.15s;flex:0 0 auto;font-size:12px;
+}
+.proj-item .pact:hover{color:#f87171;background:rgba(248,113,113,.14)}
+.proj-item .pgo:hover{color:var(--a1);background:color-mix(in srgb,var(--a1) 14%,transparent)}
+
+/* --- Shortcuts overlay --- */
+.shortcuts-card{max-width:480px;width:min(480px,94vw);max-height:86vh;overflow-y:auto}
+.shortcut-grid{padding:12px 16px 18px;display:flex;flex-direction:column;gap:7px}
+.sc-row{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.sc-row span{margin-left:auto;color:var(--text);font-weight:600;text-align:right}
+.sc-row kbd{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:26px;height:24px;padding:0 7px;
+  background:rgba(255,255,255,.07);border:1px solid var(--border);
+  border-bottom-width:2px;border-radius:6px;
+  font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text);
+}
+
+/* --- msg action: canvas + branch --- */
+.mini-btn.canvas{border-color:color-mix(in srgb,#22d3ee 45%,transparent);color:#67e8f9}
+.mini-btn.canvas:hover{background:rgba(34,211,238,.14)}
+.mini-btn.branch{border-color:color-mix(in srgb,#a855f7 45%,transparent);color:#d8b4fe}
+.mini-btn.branch:hover{background:rgba(168,85,247,.14)}
+
+/* --- Responsive: canvas fullscreen on mobile --- */
+@media (max-width:900px){
+  #canvasPane{
+    position:fixed;inset:0;width:100%;min-width:0;z-index:80;
+    border-left:none;background:rgba(5,7,16,.97);
+  }
+  .canvas-head{padding-top:calc(10px + env(safe-area-inset-top,0px))}
+  #researchBtn{order:10}
+}
+@media (max-width:520px){
+  .canvas-actions .mini-btn{font-size:10px;padding:3px 6px}
+  .sc-row{flex-wrap:wrap}
+}

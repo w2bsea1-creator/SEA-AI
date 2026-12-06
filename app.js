@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-21";
+  const SEA_BUILD = "20261205-22";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -81,6 +81,8 @@
   const LS_STYLE = "sea_ai_style_v1";
   const LS_FOLDER = "sea_ai_folder_v1";
   const LS_TEMP = "sea_ai_temp_v1";
+  const LS_PROJECTS = "sea_ai_projects_v1";
+  const LS_RESEARCH = "sea_ai_research_v1";
   let chats = [];            // [{id,title,messages:[{role,content}]}]
   let activeId = null;
   let streaming = false;
@@ -89,6 +91,9 @@
   let ttsOn = false;
   let creativity = 70;
   let folderFilter = ""; // "" = all
+  let projectFilter = ""; // "" = all (MEGA PACK 5)
+  let projects = [];      // [{id,name,color,instructions}] (MEGA PACK 5)
+  let researchOn = false; // Deep Research toggle (MEGA PACK 5)
   let csTargetId = null;  // chat settings target
   let compareMode = false;
   let listening = false;
@@ -155,6 +160,8 @@
       localStorage.setItem(LS_STATS, JSON.stringify(stats));
       localStorage.setItem(LS_MEMORY, JSON.stringify(memory));
       localStorage.setItem(LS_STYLE, JSON.stringify({ s: imgStyle, e: enhanceOn }));
+      localStorage.setItem(LS_PROJECTS, JSON.stringify(projects));
+      localStorage.setItem(LS_RESEARCH, researchOn ? "1" : "0");
     } catch (_) {}
   }
 
@@ -173,6 +180,8 @@
       try { stats = JSON.parse(localStorage.getItem(LS_STATS)) || stats; } catch (_) {}
       if (!stats.days) stats.days = {};
       try { memory = JSON.parse(localStorage.getItem(LS_MEMORY) || "[]") || []; } catch (_) { memory = []; }
+      try { projects = JSON.parse(localStorage.getItem(LS_PROJECTS) || "[]") || []; } catch (_) { projects = []; }
+      researchOn = localStorage.getItem(LS_RESEARCH) === "1";
       try {
         const st = JSON.parse(localStorage.getItem(LS_STYLE) || "null");
         if (st && st.s) imgStyle = st.s;
@@ -214,7 +223,7 @@
   }
 
   function newChat(silent = false) {
-    const c = { id: uid(), title: "New Chat", messages: [] };
+    const c = { id: uid(), title: "New Chat", messages: [], projectId: projectFilter || "" };
     chats.unshift(c);
     activeId = c.id;
     stats.chats = (stats.chats || 0) + 1;
@@ -345,8 +354,9 @@
       }
       const runnable = ["html", "htm"].includes(L) || (L === "" && /<(html|div|button|style)/i.test(clean));
       const runBtn = runnable ? '<button class="code-btn run" data-code-run="1" type="button">▶ Run</button>' : "";
+      const canvasBtn2 = runnable ? '<button class="code-btn canvas" data-code-canvas="1" type="button">Canvas</button>' : "";
       const langLabel = L ? '<span class="code-lang">' + escapeHtml(L) + "</span>" : "";
-      return '<pre><div class="code-bar">' + langLabel + '<button class="code-btn" data-code-copy="1" type="button">Copy</button>' + runBtn + '</div><code data-lang="' + L + '">' + highlightCode(clean, L) + "</code></pre>";
+      return '<pre><div class="code-bar">' + langLabel + '<button class="code-btn" data-code-copy="1" type="button">Copy</button>' + runBtn + canvasBtn2 + '</div><code data-lang="' + L + '">' + highlightCode(clean, L) + "</code></pre>";
     });
     // inline code
     t = t.replace(/`([^`\n]+)`/g, "<code>$1</code>");
@@ -426,6 +436,89 @@
     return Array.from(set).sort();
   }
 
+  /* ---------- MEGA PACK 5: PROJECTS ---------- */
+  function renderProjectBar() {
+    const bar = $("#projectBar");
+    if (!bar) return;
+    if (!projects.length && !projectFilter) { bar.innerHTML = ""; return; }
+    let html = `<button class="pchip${projectFilter === "" ? " active" : ""}" data-p="">All</button>`;
+    projects.forEach((pr) => {
+      html += `<button class="pchip${projectFilter === pr.id ? " active" : ""}" data-p="${escapeAttr(pr.id)}" style="--pc:${escapeAttr(pr.color || "#22d3ee")}" title="${escapeAttr(pr.instructions || pr.name)}"><span class="pdot"></span>${escapeHtml(pr.name)}<span class="px" data-px="${escapeAttr(pr.id)}" title="Delete project">×</span></button>`;
+    });
+    html += `<button class="pchip add" data-p="__new" title="New project">＋ Project</button>`;
+    bar.innerHTML = html;
+    bar.querySelectorAll(".pchip").forEach((ch) => {
+      ch.addEventListener("click", (e) => {
+        const px = e.target.closest("[data-px]");
+        if (px) {
+          e.stopPropagation();
+          const id = px.getAttribute("data-px");
+          if (!confirm("Delete this project? Chats stay, they just leave the project.")) return;
+          projects = projects.filter((x) => x.id !== id);
+          chats.forEach((c) => { if (c.projectId === id) c.projectId = ""; });
+          if (projectFilter === id) projectFilter = "";
+          save(); renderHistory();
+          toast("Project deleted", "ok");
+          return;
+        }
+        const f = ch.getAttribute("data-p") || "";
+        if (f === "__new") { openProjectsManager(); return; }
+        projectFilter = f;
+        renderHistory();
+      });
+    });
+  }
+
+  function openProjectsManager() {
+    renderProjectList();
+    openModal($("#projectModal"));
+  }
+
+  function renderProjectList() {
+    const listEl = $("#projectList");
+    const empty = $("#projEmpty");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+    if (empty) empty.classList.toggle("hidden", projects.length > 0);
+    projects.forEach((pr) => {
+      const n = chats.filter((c) => c.projectId === pr.id).length;
+      const el = document.createElement("div");
+      el.className = "proj-item";
+      el.style.setProperty("--pc", pr.color || "#22d3ee");
+      el.innerHTML = `<span class="pdot"></span>
+        <div class="pmain">
+          <div class="pname">${escapeHtml(pr.name)}</div>
+          <div class="pmeta">${n} chat${n === 1 ? "" : "s"}${pr.instructions ? " · instructions on" : ""}</div>
+        </div>
+        <button class="pact pgo" title="Filter sidebar to this project">View</button>
+        <button class="pact pdel" title="Delete project"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>`;
+      const go = el.querySelector(".pgo");
+      if (go) go.addEventListener("click", (e) => {
+        e.stopPropagation();
+        projectFilter = pr.id;
+        renderHistory();
+        closeModal($("#projectModal"));
+        toast("Filtered → " + pr.name, "ok");
+      });
+      const del = el.querySelector(".pdel");
+      if (del) del.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!confirm("Delete project \"" + pr.name + "\"? Chats remain in the sidebar.")) return;
+        projects = projects.filter((x) => x.id !== pr.id);
+        chats.forEach((c) => { if (c.projectId === pr.id) c.projectId = ""; });
+        if (projectFilter === pr.id) projectFilter = "";
+        save(); renderHistory(); renderProjectList();
+        toast("Project deleted", "ok");
+      });
+      el.addEventListener("click", () => {
+        projectFilter = pr.id;
+        renderHistory();
+        closeModal($("#projectModal"));
+      });
+      listEl.appendChild(el);
+    });
+  }
+
   function renderFolderBar() {
     const bar = $("#folderBar");
     if (!bar) return;
@@ -461,19 +554,23 @@
 
   function renderHistory() {
     historyList.innerHTML = "";
+    renderProjectBar();
     renderFolderBar();
     let list = chats.slice();
     if (folderFilter) list = list.filter((c) => (c.folder || "") === folderFilter);
+    if (projectFilter) list = list.filter((c) => (c.projectId || "") === projectFilter);
     // pinned first
     list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
     if (!list.length) {
-      historyList.innerHTML = `<div class="hist-empty">${folderFilter ? "No chats in this folder" : "No chats yet"}</div>`;
+      historyList.innerHTML = `<div class="hist-empty">${projectFilter ? "No chats in this project" : folderFilter ? "No chats in this folder" : "No chats yet"}</div>`;
       return;
     }
     list.forEach((c) => {
       const el = document.createElement("div");
       el.className = "hist-item" + (c.id === activeId ? " active" : "") + (c.pinned ? " pinned" : "");
-      const folderTag = c.folder ? `<span class="fname">${escapeHtml(c.folder)}</span>` : "";
+      const projObj = c.projectId ? projects.find((x) => x.id === c.projectId) : null;
+      const projTag = projObj ? `<span class="fname ptag" style="background:color-mix(in srgb,${escapeAttr(projObj.color || "#22d3ee")} 24%,transparent);color:${escapeAttr(projObj.color || "#22d3ee")}">${escapeHtml(projObj.name)}</span>` : "";
+      const folderTag = projTag + (c.folder ? `<span class="fname">${escapeHtml(c.folder)}</span>` : "");
       el.innerHTML = `<span class="htxt">${folderTag}<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ${escapeHtml(c.title)}</span>
         <button class="pin${c.pinned ? " on" : ""}" title="Pin" aria-label="Pin chat"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
         <button class="gear" title="Chat settings" aria-label="Chat settings"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -552,6 +649,8 @@
           <button class="mini-btn del" title="Delete this message"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg><span class="lbl">Delete</span></button>
           ${m.role !== "user" && m.type !== "image" && m.type !== "video" ? '<button class="mini-btn speak"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span class="lbl">Speak</span></button>' : ""}
           ${m.role !== "user" && (m.type === "image" || m.type === "video") ? "" : (m.role !== "user" ? '<button class="mini-btn regen"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span class="lbl">Regenerate</span></button>' : "")}
+          ${m.type !== "image" && m.type !== "video" && m.type !== "compare" ? '<button class="mini-btn branch" title="Branch conversation from here"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7"/><path d="M18 6v2a4 4 0 0 1-4 4H6"/></svg><span class="lbl">Branch</span></button>' : ""}
+          ${m.role !== "user" && m.type !== "image" && m.type !== "video" && extractCanvasCode(m.content || m.display || "") ? '<button class="mini-btn canvas" title="Open in Live Canvas"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg><span class="lbl">Canvas</span></button>' : ""}
         </div>
       </div>`;
     const bubble = wrap.querySelector(".bubble");
@@ -612,6 +711,21 @@
       if (!prev) toast("Speaking…", "ok");
     });
 
+    // MEGA PACK 5: Canvas + Branch (bound BEFORE render)
+    const canvasBtn = wrap.querySelector(".mini-btn.canvas");
+    if (canvasBtn) canvasBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const code = extractCanvasCode(m.content || m.display || "");
+      if (!code) { toast("No runnable code in this message", "err"); return; }
+      openCanvas(code, "SEA AI Canvas");
+    });
+    const branchBtn = wrap.querySelector(".mini-btn.branch");
+    if (branchBtn) branchBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (streaming) { toast("Wait for reply to finish first", "err"); return; }
+      branchFromMessage(m);
+    });
+
     // ---- Fill bubble (best-effort; never breaks the buttons) ----
     try {
     if (m.pending && m.type === "compare") {
@@ -635,7 +749,7 @@
         html = `<div class="src-row"><span class="src-chip" style="border-color:rgba(168,85,247,.45);background:rgba(168,85,247,.14);color:#d8b4fe">${escapeHtml(m.file)}</span></div>` + html;
       }
       if (m.sources && m.sources.length) {
-        html += '<div class="src-row">' + m.sources.slice(0, 4).map((s) =>
+        html += '<div class="src-row">' + m.sources.slice(0, 8).map((s) =>
           `<a class="src-chip" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> ${escapeHtml(s.title)}</a>`
         ).join("") + "</div>";
       }
@@ -937,6 +1051,99 @@
     if (!memory.length) return "";
     return "\n\nUSER MEMORY (use naturally when relevant, never dump the list):\n" +
       memory.map((m) => "- " + m.text).join("\n");
+  }
+
+  /* ---------- MEGA PACK 5: MEMORY MANAGER ---------- */
+  function renderMemoryList() {
+    const listEl = $("#memoryList");
+    const empty = $("#memEmpty");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+    if (empty) empty.classList.toggle("hidden", memory.length > 0);
+    memory.forEach((m) => {
+      const el = document.createElement("div");
+      el.className = "mem-item";
+      el.innerHTML = `<span>${escapeHtml(m.text)}</span><button title="Forget" aria-label="Forget"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>`;
+      const btn = el.querySelector("button");
+      if (btn) btn.addEventListener("click", () => {
+        memory = memory.filter((x) => x.id !== m.id);
+        save(); renderMemoryList();
+        toast("Forgotten", "ok");
+      });
+      listEl.appendChild(el);
+    });
+  }
+
+  function openMemoryManager() {
+    renderMemoryList();
+    openModal($("#memoryModal"));
+  }
+
+  function bindMemoryUI() {
+    const add = $("#memAddBtn");
+    const inp = $("#memInput");
+    const doAdd = () => {
+      if (!inp) return;
+      const t = inp.value.trim();
+      if (!t) return;
+      if (t.length > 160) { toast("Max 160 chars", "err"); return; }
+      if (!memory.some((x) => x.text.toLowerCase() === t.toLowerCase())) {
+        memory.unshift({ id: uid(), text: t });
+        memory = memory.slice(0, 30);
+        save();
+      }
+      inp.value = "";
+      renderMemoryList();
+      toast("Remembered", "ok");
+    };
+    if (add) add.addEventListener("click", doAdd);
+    if (inp) inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doAdd(); } });
+    const exp = $("#memExportBtn");
+    if (exp) exp.addEventListener("click", () => {
+      try {
+        const blob = new Blob([JSON.stringify({ app: "SEA AI", memory }, null, 2)], { type: "application/json" });
+        const a2 = document.createElement("a");
+        a2.href = URL.createObjectURL(blob);
+        a2.download = "sea-ai-memory.json";
+        document.body.appendChild(a2); a2.click(); a2.remove();
+        setTimeout(() => URL.revokeObjectURL(a2.href), 4000);
+        toast("Memory exported", "ok");
+      } catch (_) { toast("Export failed", "err"); }
+    });
+    const clr = $("#memClearBtn");
+    if (clr) clr.addEventListener("click", () => {
+      if (!memory.length) return;
+      if (!confirm("Forget everything SEA AI knows about you?")) return;
+      memory = [];
+      save(); renderMemoryList();
+      toast("Memory cleared", "ok");
+    });
+  }
+
+  function bindProjectUI() {
+    const colors = $("#projColors");
+    if (colors) colors.addEventListener("click", (e) => {
+      const b = e.target.closest(".proj-color");
+      if (!b) return;
+      colors.querySelectorAll(".proj-color").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+    });
+    const create = $("#projCreateBtn");
+    if (create) create.addEventListener("click", () => {
+      const nameEl = $("#projName");
+      const instrEl = $("#projInstr");
+      const name = nameEl ? nameEl.value.trim().slice(0, 32) : "";
+      if (!name) { toast("Project name required", "err"); return; }
+      if (projects.some((x) => x.name.toLowerCase() === name.toLowerCase())) { toast("Project already exists", "err"); return; }
+      const activeC = colors ? colors.querySelector(".proj-color.active") : null;
+      const color = activeC ? activeC.getAttribute("data-c") : "#22d3ee";
+      const instructions = instrEl ? instrEl.value.trim().slice(0, 400) : "";
+      projects.push({ id: uid(), name, color, instructions });
+      if (nameEl) nameEl.value = "";
+      if (instrEl) instrEl.value = "";
+      save(); renderProjectBar(); renderProjectList(); renderHistory();
+      toast("Project \"" + name + "\" created", "ok");
+    });
   }
 
   /* ---------- IMAGE STYLES + PROMPT ENHANCER ---------- */
@@ -1893,8 +2100,166 @@
         if (btn.hasAttribute("data-code-run")) {
           openCodePreview(code);
         }
+        if (btn.hasAttribute("data-code-canvas")) {
+          openCanvas(code, "SEA AI Canvas");
+        }
       });
     });
+  }
+
+  /* ---------- MEGA PACK 5: LIVE CANVAS / ARTIFACTS ---------- */
+  let canvasSource = "";
+  let canvasEditMode = false;
+
+  function extractCanvasCode(text) {
+    const t = String(text || "");
+    if (!t) return "";
+    const blocks = [...t.matchAll(/```([\w+-]*)\n([\s\S]*?)```/g)];
+    let best = "";
+    for (const m of blocks) {
+      const L = (m[1] || "").toLowerCase();
+      const code = (m[2] || "").replace(/\n$/, "");
+      if (["html", "htm", "svg"].includes(L) || /<(html|!doctype|body|div|button|style|svg)\b/i.test(code)) {
+        if (code.length > best.length) best = code;
+      }
+    }
+    if (!best) {
+      // bare HTML message without fences
+      if (/<(html|!doctype|body)\b/i.test(t) && /<div|<button|<style/i.test(t)) best = t;
+    }
+    return best;
+  }
+
+  function openCanvas(code, title) {
+    const pane = $("#canvasPane");
+    const frame = $("#canvasFrame");
+    if (!pane || !frame) return;
+    canvasSource = String(code || "");
+    if (!canvasSource) { toast("No runnable code found", "err"); return; }
+    canvasEditMode = false;
+    const ed = $("#canvasEditor");
+    const ebar = $("#canvasEditBar");
+    if (ed) { ed.classList.add("hidden"); ed.value = canvasSource; }
+    if (ebar) ebar.classList.add("hidden");
+    const t = $("#canvasTitle");
+    if (t) t.textContent = title || "Live Canvas";
+    let doc = canvasSource;
+    if (!/<html/i.test(canvasSource)) {
+      doc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8eefc;padding:20px;min-height:100vh;margin:0}button,input,textarea{font:inherit}</style></head><body>${canvasSource}</body></html>`;
+    }
+    frame.srcdoc = doc;
+    pane.classList.remove("hidden");
+    pane.setAttribute("aria-hidden", "false");
+    document.getElementById("app") && document.getElementById("app").classList.add("canvas-open");
+    toast("Canvas open — edit & download live", "ok");
+  }
+
+  function closeCanvas() {
+    const pane = $("#canvasPane");
+    if (!pane) return;
+    pane.classList.add("hidden");
+    pane.setAttribute("aria-hidden", "true");
+    document.getElementById("app") && document.getElementById("app").classList.remove("canvas-open");
+    canvasEditMode = false;
+  }
+
+  function canvasDoc() {
+    let doc = canvasSource;
+    if (doc && !/<html/i.test(doc)) {
+      doc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8eefc;padding:20px;min-height:100vh;margin:0}button,input,textarea{font:inherit}</style></head><body>${doc}</body></html>`;
+    }
+    return doc;
+  }
+
+  function bindCanvasUI() {
+    const closeBtn = $("#canvasCloseBtn");
+    if (closeBtn) closeBtn.addEventListener("click", closeCanvas);
+    const reload = $("#canvasReloadBtn");
+    if (reload) reload.addEventListener("click", () => {
+      const frame = $("#canvasFrame");
+      if (frame) frame.srcdoc = canvasDoc();
+      toast("Canvas reloaded", "");
+    });
+    const editBtn = $("#canvasEditBtn");
+    if (editBtn) editBtn.addEventListener("click", () => {
+      const ed = $("#canvasEditor");
+      const ebar = $("#canvasEditBar");
+      const frame = $("#canvasFrame");
+      if (!ed) return;
+      canvasEditMode = !canvasEditMode;
+      if (canvasEditMode) {
+        ed.value = canvasSource;
+        ed.classList.remove("hidden");
+        if (ebar) ebar.classList.remove("hidden");
+        if (frame) frame.classList.add("hidden");
+        editBtn.textContent = "Preview";
+      } else {
+        ed.classList.add("hidden");
+        if (ebar) ebar.classList.add("hidden");
+        if (frame) frame.classList.remove("hidden");
+        editBtn.textContent = "Edit";
+      }
+    });
+    const apply = $("#canvasApplyBtn");
+    if (apply) apply.addEventListener("click", () => {
+      const ed = $("#canvasEditor");
+      if (ed) canvasSource = ed.value;
+      const frame = $("#canvasFrame");
+      if (frame) { frame.srcdoc = canvasDoc(); frame.classList.remove("hidden"); }
+      const ebar = $("#canvasEditBar");
+      if (ebar) ebar.classList.add("hidden");
+      if (ed) ed.classList.add("hidden");
+      const editBtn = $("#canvasEditBtn");
+      if (editBtn) editBtn.textContent = "Edit";
+      canvasEditMode = false;
+      toast("Canvas updated", "ok");
+    });
+    const cancel = $("#canvasCancelBtn");
+    if (cancel) cancel.addEventListener("click", () => {
+      const ed = $("#canvasEditor");
+      const ebar = $("#canvasEditBar");
+      const frame = $("#canvasFrame");
+      if (ed) { ed.classList.add("hidden"); ed.value = canvasSource; }
+      if (ebar) ebar.classList.add("hidden");
+      if (frame) frame.classList.remove("hidden");
+      const editBtn = $("#canvasEditBtn");
+      if (editBtn) editBtn.textContent = "Edit";
+      canvasEditMode = false;
+    });
+    const dl = $("#canvasDlBtn");
+    if (dl) dl.addEventListener("click", () => {
+      try {
+        const blob = new Blob([canvasDoc()], { type: "text/html;charset=utf-8" });
+        const a2 = document.createElement("a");
+        a2.href = URL.createObjectURL(blob);
+        a2.download = "sea-ai-canvas.html";
+        document.body.appendChild(a2); a2.click(); a2.remove();
+        setTimeout(() => URL.revokeObjectURL(a2.href), 4000);
+        toast("HTML downloaded", "ok");
+      } catch (_) { toast("Download failed", "err"); }
+    });
+  }
+
+  function branchFromMessage(m) {
+    const c = currentChat();
+    if (!c || !m) return;
+    const idx = c.messages.indexOf(m);
+    if (idx < 0) return;
+    const copy = {
+      id: uid(),
+      title: (c.title || "Chat") + " \u2442",
+      messages: c.messages.slice(0, idx + 1).map((x) => ({ ...x })),
+      folder: c.folder || "",
+      projectId: c.projectId || "",
+      pinned: false,
+      instructions: c.instructions || "",
+      createdAt: Date.now(),
+    };
+    chats.unshift(copy);
+    activeId = copy.id;
+    stats.chats = (stats.chats || 0) + 1;
+    save(); renderHistory(); renderMessages();
+    toast("Branched from this message", "ok");
   }
 
   let previewSource = "";
@@ -1923,6 +2288,19 @@
   }
 
   /* ---------- AUTO-RESEARCH: news/latest/today → search even if webOff ---------- */
+  /* ---------- MEGA PACK 5: DEEP RESEARCH — multi-query fan-out ---------- */
+  function researchQueries(q) {
+    const base = String(q || "").trim().slice(0, 180);
+    if (!base) return [];
+    const qs = [base];
+    if (!/latest|today|news|2026|current|price|weather/i.test(base)) qs.push(base + " latest 2026");
+    if (/compare|vs\b|better|versus/i.test(base)) qs.push(base + " comparison pros cons");
+    else qs.push(base + " key facts overview");
+    if (/how|why|explain/i.test(base)) qs.push(base + " explained step by step");
+    else qs.push(base + " statistics data");
+    return [...new Set(qs)].slice(0, 4);
+  }
+
   function wantsResearch(text) {
     return /\b(latest|today|news|current|breaking|price|weather|score|results|2026|update|recent)\b/i.test(text);
   }
@@ -2457,8 +2835,25 @@
   }
 
   /* ================= PROMPT LIBRARY ================= */
+  const STARTER_PROMPTS = [
+    "Explain this topic like I'm 12, with one real-world analogy:",
+    "Turn these rough notes into a clean, professional email:",
+    "Review this code for bugs, security issues and performance — then give the fixed version:",
+    "Make a 7-day study plan for this syllabus with daily goals and revision slots:",
+    "Give me 10 viral video hook ideas for this topic in Urdu + English:",
+    "Summarize this article into 5 bullet points with the key numbers:",
+    "Write a strong CV bullet list for this job description:",
+    "Compare these two options in a decision table (pros, cons, best for):",
+  ];
   function getPrompts() {
-    try { return JSON.parse(localStorage.getItem(LS_PROMPTS)) || []; } catch (_) { return []; }
+    try {
+      const raw = localStorage.getItem(LS_PROMPTS);
+      if (raw === null) {
+        localStorage.setItem(LS_PROMPTS, JSON.stringify(STARTER_PROMPTS));
+        return STARTER_PROMPTS.slice();
+      }
+      return JSON.parse(raw) || [];
+    } catch (_) { return []; }
   }
   function setPrompts(list) {
     try { localStorage.setItem(LS_PROMPTS, JSON.stringify(list)); } catch (_) {}
@@ -2785,6 +3180,10 @@ print("POWERED BY SEA")`,
     const f = filter.toLowerCase().trim();
     const actions = [
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', label: "New chat", hint: "Ctrl+Shift+N", run: () => newChat() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6M8 11h6"/></svg>', label: researchOn ? "Turn OFF Deep Research" : "Turn ON Deep Research (cited multi-source)", hint: "Ctrl+Shift+R", run: () => setResearch(!researchOn) },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>', label: "Projects manager", hint: "", run: () => { closeSidebar(); openProjectsManager(); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 0 0-3 3v1a3 3 0 0 0-3 3c0 1.5 1 2.5 2 3v1a3 3 0 0 0 3 3h0a3 3 0 0 0 3-3v-1c1-.5 2-1.5 2-3a3 3 0 0 0-3-3V8a3 3 0 0 0-3-3z"/></svg>', label: "Memory manager", hint: "", run: () => { closeSidebar(); openMemoryManager(); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg>', label: "Keyboard shortcuts", hint: "Ctrl+/", run: () => openModal($("#shortcutsModal")) },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>', label: webOn ? "Turn OFF live web search" : "Turn ON live web search", hint: "Ctrl+Shift+W", run: () => setWeb(!webOn) },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>', label: ttsOn ? "Turn OFF AI voice" : "Turn ON AI voice", hint: "Ctrl+Shift+V", run: () => setTts(!ttsOn) },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>', label: "Start voice call", hint: "", run: () => startCall() },
@@ -2880,6 +3279,8 @@ print("POWERED BY SEA")`,
     }
     if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "n") { e.preventDefault(); newChat(); return; }
     if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "w") { e.preventDefault(); setWeb(!webOn); return; }
+    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "r") { e.preventDefault(); setResearch(!researchOn); return; }
+    if (e.ctrlKey && e.key === "/") { e.preventDefault(); openModal($("#shortcutsModal")); return; }
     if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "v") { e.preventDefault(); setTts(!ttsOn); return; }
     if (e.ctrlKey && !e.shiftKey && (e.key === "f" || e.key === "F")) {
       const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
@@ -2983,14 +3384,21 @@ print("POWERED BY SEA")`,
     return res;
   }
 
-  async function askAI(history, webSources) {
+  async function askAI(history, webSources, opts) {
     abortCtrl = new AbortController();
     let sys = PERSONAS[personaSelect.value] || SYSTEM_PROMPT;
     sys += memoryContext();
     try {
       const cc = currentChat();
       if (cc && cc.instructions) sys += "\n\n[This chat's custom instructions — always follow:]\n" + String(cc.instructions).slice(0, 500);
+      if (cc && cc.projectId) {
+        const pr = projects.find((x) => x.id === cc.projectId);
+        if (pr && pr.instructions) sys += "\n\n[Project \"" + pr.name + "\" instructions — always follow:]\n" + String(pr.instructions).slice(0, 500);
+      }
     } catch (_) {}
+    if (opts && opts.research) {
+      sys += "\n\nDEEP RESEARCH MODE: You were given multiple live sources. Write a thorough, well-structured answer using them. Cite inline with numeric markers like [1], [2] that match the source order. Include a final section:\n## Sources\nthen a numbered list: - [n] Title — URL. Prefer recent facts; if sources conflict, mention both.";
+    }
     if (webSources && webSources.length) sys += buildWebContext(webSources);
     // vision: if last user msg has image, try multimodal content array
     const msgs = [{ role: "system", content: sys }, ...history.map((m) => ({ ...m }))];
@@ -3266,15 +3674,29 @@ print("POWERED BY SEA")`,
       if (history.length > 18) history = history.slice(0, 2).concat(history.slice(-16));
       // strip display/file meta fields that aren't needed by API — content already has file inlined
 
-      // LIVE WEB SEARCH (manual toggle OR auto-research keywords)
+      // LIVE WEB SEARCH (manual toggle OR auto-research keywords) + DEEP RESEARCH (Mega Pack 5)
       let webSources = [];
       const autoResearch = wantsResearch(probeText) || !!webAuto;
-      if (webOn || autoResearch) {
-        bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> <svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> ' + (autoResearch && !webOn ? "Researching latest info…" : "Searching the web…");
-        try { webSources = await webSearch(probeText || text); } catch (_) {}
+      const deep = researchOn;
+      if (webOn || autoResearch || deep) {
+        bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> <svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> ' + (deep ? "Deep research — multi-source scan…" : autoResearch && !webOn ? "Researching latest info…" : "Searching the web…");
+        try {
+          if (deep) {
+            const qs = researchQueries(probeText || text);
+            const batches = await Promise.all(qs.map((q) => webSearch(q).catch(() => [])));
+            const seen = new Set();
+            webSources = [];
+            batches.forEach((arr) => (arr || []).forEach((sc) => {
+              if (sc && sc.url && !seen.has(sc.url)) { seen.add(sc.url); webSources.push(sc); }
+            }));
+            webSources = webSources.slice(0, 12);
+          } else {
+            webSources = await webSearch(probeText || text);
+          }
+        } catch (_) {}
       }
 
-      const answer = await askAI(history, webSources);
+      const answer = await askAI(history, webSources, { research: deep && webSources.length > 0 });
       pending.pending = false;
       pending.content = answer || "I couldn't generate a response. Please try again.";
       if (webSources.length) pending.sources = webSources;
@@ -3471,6 +3893,21 @@ print("POWERED BY SEA")`,
 
   // --- Mega pack handlers ---
   webBtn.addEventListener("click", () => setWeb(!webOn));
+
+  /* ---------- MEGA PACK 5: Deep Research toggle ---------- */
+  function setResearch(on) {
+    researchOn = !!on;
+    const b = $("#researchBtn");
+    if (b) {
+      b.classList.toggle("active-tts", researchOn);
+      b.setAttribute("aria-pressed", String(researchOn));
+      b.title = "Deep Research: " + (researchOn ? "ON (multi-source + citations)" : "OFF");
+    }
+    save();
+    toast(researchOn ? "Deep Research ON — multi-source answers with [1] citations" : "Deep Research OFF", researchOn ? "ok" : "");
+  }
+  const researchBtnEl = $("#researchBtn");
+  if (researchBtnEl) researchBtnEl.addEventListener("click", () => setResearch(!researchOn));
   callBtn.addEventListener("click", () => (callActive ? endCall() : startCall()));
   callEndBtn.addEventListener("click", endCall);
   callMuteBtn.addEventListener("click", callToggleMute);
@@ -3805,6 +4242,12 @@ print("POWERED BY SEA")`,
     $("#csInstr").value = c.instructions || "";
     const dl = $("#folderList");
     if (dl) dl.innerHTML = allFolders().map((f) => `<option value="${escapeAttr(f)}"></option>`).join("");
+    const psel = $("#csProject");
+    if (psel) {
+      psel.innerHTML = '<option value="">No project</option>' + projects.map((pr) =>
+        `<option value="${escapeAttr(pr.id)}"${c.projectId === pr.id ? " selected" : ""}>${escapeHtml(pr.name)}</option>`
+      ).join("");
+    }
     openModal($("#chatSetModal"));
   }
 
@@ -3841,6 +4284,7 @@ print("POWERED BY SEA")`,
               ts: m.ts || Date.now(),
             })),
             folder: c.folder || "",
+            projectId: c.projectId || "",
             pinned: !!c.pinned,
             instructions: c.instructions || "",
             createdAt: Date.now(),
@@ -3875,6 +4319,8 @@ print("POWERED BY SEA")`,
     if (t) c.title = t;
     c.folder = f;
     c.instructions = ins;
+    const psel = $("#csProject");
+    c.projectId = psel ? (psel.value || "") : (c.projectId || "");
     save(); renderHistory();
     closeModal($("#chatSetModal"));
     toast("Chat settings saved", "ok");
@@ -3888,6 +4334,7 @@ print("POWERED BY SEA")`,
       title: (c.title || "Chat") + " ⑂",
       messages: c.messages.map((m) => ({ ...m })),
       folder: c.folder || "",
+      projectId: c.projectId || "",
       pinned: false,
       instructions: c.instructions || "",
       createdAt: Date.now(),
@@ -3986,6 +4433,12 @@ print("POWERED BY SEA")`,
   const galleryBtn = $("#galleryBtn");
   if (galleryBtn) galleryBtn.addEventListener("click", () => { closeSidebar(); openGallery(); });
 
+  // MEGA PACK 5 buttons
+  const memoryBtn = $("#memoryBtn");
+  if (memoryBtn) memoryBtn.addEventListener("click", () => { closeSidebar(); openMemoryManager(); });
+  const projectsBtn = $("#projectsBtn");
+  if (projectsBtn) projectsBtn.addEventListener("click", () => { closeSidebar(); openProjectsManager(); });
+
   // Delegated backup: msg action buttons (works even if per-node bind missed)
   messagesEl.addEventListener("click", (e) => {
     const btn = e.target.closest(".msg-actions .mini-btn");
@@ -4035,6 +4488,17 @@ print("POWERED BY SEA")`,
       return;
     }
     if (btn.classList.contains("regen")) { regenerate(); return; }
+    if (btn.classList.contains("canvas")) {
+      const code = extractCanvasCode(m.content || m.display || "");
+      if (code) openCanvas(code, "SEA AI Canvas");
+      else toast("No runnable code in this message", "err");
+      return;
+    }
+    if (btn.classList.contains("branch")) {
+      if (streaming) { toast("Wait for reply to finish first", "err"); return; }
+      branchFromMessage(m);
+      return;
+    }
   }); // bubble phase: per-node handlers run first + stopPropagation; this is backup only
 
   sendBtn.addEventListener("click", () => sendMessage());
@@ -4108,6 +4572,19 @@ print("POWERED BY SEA")`,
   webBtn.classList.toggle("active-tts", webOn);
   webBtn.setAttribute("aria-pressed", String(webOn));
   webBtn.title = "Live web search: " + (webOn ? "ON" : "OFF");
+  // MEGA PACK 5 boot: bind managers + research state
+  try { bindCanvasUI(); } catch (_) {}
+  try { bindMemoryUI(); } catch (_) {}
+  try { bindProjectUI(); } catch (_) {}
+  try {
+    const rb = $("#researchBtn");
+    if (rb) {
+      rb.classList.toggle("active-tts", researchOn);
+      rb.setAttribute("aria-pressed", String(researchOn));
+      rb.title = "Deep Research: " + (researchOn ? "ON (multi-source + citations)" : "OFF");
+    }
+  } catch (_) {}
+  try { renderProjectBar(); } catch (_) {}
   // voice input
   initRecognition();
   // if stats was empty but chats exist, backfill chat count

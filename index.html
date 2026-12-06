@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261205-21" />
+  <link rel="stylesheet" href="styles.css?v=20261205-22" />
 </head>
 <body>
 
@@ -110,6 +110,7 @@
         </select>
       </div>
 
+      <div id="projectBar" class="project-bar" aria-label="Projects"></div>
       <div id="folderBar" class="folder-bar" aria-label="Chat folders"></div>
       <div id="historyList" class="history-list"></div>
 
@@ -121,6 +122,8 @@
           <button class="side-tool" id="cmdkBtn" title="Command palette (Ctrl+K)"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg><span>Commands</span></button>
           <button class="side-tool" id="codeBtn" title="Code canvas"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg><span>Code</span></button>
           <button class="side-tool dl-tool" id="dlBtn" title="Download SEA AI app"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Download</span></button>
+          <button class="side-tool" id="memoryBtn" title="Memory — what SEA AI remembers about you"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 0 0-3 3v1a3 3 0 0 0-3 3c0 1.5 1 2.5 2 3v1a3 3 0 0 0 3 3h0a3 3 0 0 0 3-3v-1c1-.5 2-1.5 2-3a3 3 0 0 0-3-3V8a3 3 0 0 0-3-3z"/><path d="M12 5a3 3 0 0 1 3 3v1a3 3 0 0 1 3 3c0 1.5-1 2.5-2 3"/></svg><span>Memory</span></button>
+          <button class="side-tool" id="projectsBtn" title="Manage projects"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Projects</span></button>
         </div>
         <div class="swatches" title="Theme color">
           <button class="swatch" data-a1="#22d3ee" data-a2="#06b6d4" style="--c:#22d3ee" aria-label="Cyan theme"></button>
@@ -162,6 +165,9 @@
         <button id="webBtn" class="icon-btn" title="Live web search: OFF" aria-label="Toggle live web search" aria-pressed="false">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         </button>
+        <button id="researchBtn" class="icon-btn" title="Deep Research: OFF (multi-source answers with citations)" aria-label="Toggle deep research" aria-pressed="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6M8 11h6"/></svg>
+        </button>
         <button id="callBtn" class="icon-btn" title="Voice call mode" aria-label="Start voice call">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
         </button>
@@ -196,6 +202,7 @@
         </div>
       </header>
 
+      <div id="stage">
       <div id="chat">
         <div id="messages"></div>
 
@@ -228,6 +235,26 @@
             <button class="chip imagine video-chip"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m22 8-6 4 6 4V8z"/></svg><span>Create a video of ocean waves at sunset</span></button>
           </div>
         </div>
+      </div>
+      <!-- MEGA PACK 5: Live Canvas / Artifacts -->
+      <aside id="canvasPane" class="hidden" aria-hidden="true" aria-label="Live canvas">
+        <div class="canvas-head">
+          <span class="canvas-dot" aria-hidden="true"></span>
+          <span class="canvas-title" id="canvasTitle">Live Canvas</span>
+          <div class="canvas-actions">
+            <button id="canvasEditBtn" class="mini-btn" title="Edit code">Edit</button>
+            <button id="canvasReloadBtn" class="mini-btn" title="Reload preview">↻ Reload</button>
+            <button id="canvasDlBtn" class="mini-btn" title="Download as HTML file">↓ HTML</button>
+            <button id="canvasCloseBtn" class="mini-btn" title="Close canvas" aria-label="Close canvas">✕</button>
+          </div>
+        </div>
+        <textarea id="canvasEditor" class="hidden" spellcheck="false" aria-label="Canvas code editor"></textarea>
+        <iframe id="canvasFrame" sandbox="allow-scripts" title="Live canvas preview"></iframe>
+        <div id="canvasEditBar" class="canvas-edit-bar hidden">
+          <button id="canvasApplyBtn" class="btn-grad">▶ Apply &amp; preview</button>
+          <button id="canvasCancelBtn" class="gen-btn">Cancel</button>
+        </div>
+      </aside>
       </div>
 
       <!-- Composer -->
@@ -328,6 +355,10 @@
         <label class="cs-label">Folder</label>
         <input id="csFolder" type="text" maxlength="24" list="folderList" placeholder="e.g. Work, Study, Ideas (blank = none)" />
         <datalist id="folderList"></datalist>
+        <label class="cs-label">Project</label>
+        <select id="csProject" maxlength="40">
+          <option value="">No project</option>
+        </select>
         <label class="cs-label">Custom instructions for this chat</label>
         <textarea id="csInstr" rows="3" maxlength="500" placeholder="e.g. Always answer in Urdu, keep replies short…"></textarea>
         <div class="cs-actions">
@@ -442,12 +473,82 @@ console.log("POWERED BY SEA");</textarea>
   <div id="imgViewer"><img alt="Generated image preview" /></div>
 
   <!-- Toast -->
+  <!-- ============ MEGA PACK 5: MEMORY MANAGER ============ -->
+  <div id="memoryModal" class="modal" aria-hidden="true">
+    <div class="modal-card memory-card" role="dialog" aria-label="Memory manager">
+      <div class="modal-head">
+        <h3><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 0 0-3 3v1a3 3 0 0 0-3 3c0 1.5 1 2.5 2 3v1a3 3 0 0 0 3 3h0a3 3 0 0 0 3-3v-1c1-.5 2-1.5 2-3a3 3 0 0 0-3-3V8a3 3 0 0 0-3-3z"/></svg> Memory</h3>
+        <button class="modal-close" data-close="memoryModal" aria-label="Close">✕</button>
+      </div>
+      <div class="mem-save-row">
+        <input id="memInput" type="text" placeholder="Teach SEA AI something about you…" maxlength="160" />
+        <button id="memAddBtn" class="btn-grad">＋ Remember</button>
+      </div>
+      <div id="memoryList" class="memory-list"></div>
+      <div class="empty-mini" id="memEmpty">SEA AI remembers nothing yet — add a fact above (e.g. "my name is Abdullah").</div>
+      <div class="cs-actions mem-foot">
+        <button id="memExportBtn" class="gen-btn">Export</button>
+        <button id="memClearBtn" class="gen-btn danger">Clear all</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MEGA PACK 5: PROJECTS MANAGER ============ -->
+  <div id="projectModal" class="modal" aria-hidden="true">
+    <div class="modal-card project-card" role="dialog" aria-label="Projects manager">
+      <div class="modal-head">
+        <h3><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Projects</h3>
+        <button class="modal-close" data-close="projectModal" aria-label="Close">✕</button>
+      </div>
+      <div class="proj-form">
+        <input id="projName" type="text" maxlength="32" placeholder="Project name (e.g. University, Business)" />
+        <div class="proj-colors" id="projColors" role="radiogroup" aria-label="Project color">
+          <button class="proj-color active" data-c="#22d3ee" style="--c:#22d3ee" aria-label="Cyan"></button>
+          <button class="proj-color" data-c="#a855f7" style="--c:#a855f7" aria-label="Violet"></button>
+          <button class="proj-color" data-c="#ec4899" style="--c:#ec4899" aria-label="Pink"></button>
+          <button class="proj-color" data-c="#10b981" style="--c:#10b981" aria-label="Green"></button>
+          <button class="proj-color" data-c="#f59e0b" style="--c:#f59e0b" aria-label="Amber"></button>
+          <button class="proj-color" data-c="#3b82f6" style="--c:#3b82f6" aria-label="Blue"></button>
+        </div>
+        <textarea id="projInstr" rows="2" maxlength="400" placeholder="Custom instructions for every chat in this project (optional)…"></textarea>
+        <button id="projCreateBtn" class="btn-grad">＋ Create project</button>
+      </div>
+      <div id="projectList" class="project-list"></div>
+      <div class="empty-mini" id="projEmpty">No projects yet — group related chats (work, study, clients) with shared instructions.</div>
+    </div>
+  </div>
+
+  <!-- ============ MEGA PACK 5: SHORTCUTS ============ -->
+  <div id="shortcutsModal" class="modal" aria-hidden="true">
+    <div class="modal-card shortcuts-card" role="dialog" aria-label="Keyboard shortcuts">
+      <div class="modal-head">
+        <h3><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg> Keyboard shortcuts</h3>
+        <button class="modal-close" data-close="shortcutsModal" aria-label="Close">✕</button>
+      </div>
+      <div class="shortcut-grid">
+        <div class="sc-row"><kbd>Ctrl</kbd><kbd>K</kbd><span>Command palette</span></div>
+        <div class="sc-row"><kbd>Ctrl</kbd><kbd>/</kbd><span>This shortcuts list</span></div>
+        <div class="sc-row"><kbd>Ctrl</kbd><kbd>F</kbd><span>Search in chat</span></div>
+        <div class="sc-row"><kbd>Ctrl</kbd><kbd>B</kbd><span>Toggle sidebar</span></div>
+        <div class="sc-row"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>N</kbd><span>New chat</span></div>
+        <div class="sc-row"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>W</kbd><span>Live web search</span></div>
+        <div class="sc-row"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>V</kbd><span>AI voice on/off</span></div>
+        <div class="sc-row"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>R</kbd><span>Deep Research on/off</span></div>
+        <div class="sc-row"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Z</kbd><span>Focus mode</span></div>
+        <div class="sc-row"><kbd>Esc</kbd><span>Close modal / stop</span></div>
+        <div class="sc-row"><kbd>Enter</kbd><span>Send message</span></div>
+        <div class="sc-row"><kbd>Shift</kbd><kbd>Enter</kbd><span>New line in input</span></div>
+        <div class="sc-row"><kbd>?</kbd><span>Open command palette</span></div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
 /* Auto-reload once when app.js build changes (kills stale SW/HTTP cache) */
 (function () {
-  var BUILD = "20261205-21";
+  var BUILD = "20261205-22";
   try {
     var prev = localStorage.getItem("sea_build");
     if (prev && prev !== BUILD) {
@@ -459,7 +560,7 @@ console.log("POWERED BY SEA");</textarea>
   } catch (e) {}
 })();
 </script>
-<script src="app.js?v=20261205-21"></script>
+<script src="app.js?v=20261205-22"></script>
   <script>
     // PWA: register service worker
     if ("serviceWorker" in navigator) {
