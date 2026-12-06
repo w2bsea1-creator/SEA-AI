@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-19";
+  const SEA_BUILD = "20261205-20";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -551,6 +551,65 @@
         </div>
       </div>`;
     const bubble = wrap.querySelector(".bubble");
+
+    // ---- Bind action listeners FIRST (before any render that might throw) ----
+    const copyBtn = wrap.querySelector(".mini-btn.copy");
+    if (copyBtn) copyBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const txt = (m.type === "image" || m.type === "video") ? (m.mediaUrl || m.prompt || m.content || "") : (m.content || "");
+      const lbl = copyBtn.querySelector(".lbl");
+      const done = () => { if (lbl) { lbl.textContent = "Copied!"; setTimeout(() => (lbl.textContent = "Copy"), 1400); } toast("Copied to clipboard", "ok"); };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(txt);
+          done();
+        } else throw new Error("no clipboard");
+      } catch (_) {
+        // fallback: textarea + execCommand
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = txt;
+          ta.style.cssText = "position:fixed;opacity:0;left:-9999px";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          done();
+        } catch (_) { toast("Copy failed — select text manually", "err"); }
+      }
+    });
+    const regenBtn = wrap.querySelector(".regen");
+    if (regenBtn) regenBtn.addEventListener("click", (e) => { e.stopPropagation(); regenerate(); });
+    const editBtn = wrap.querySelector(".mini-btn.edit");
+    if (editBtn) editBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      editUserMessage(m);
+    });
+    const delBtn = wrap.querySelector(".mini-btn.del");
+    if (delBtn) delBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const c = currentChat();
+      if (!c) return;
+      if (streaming) { toast("Wait for reply to finish first", "err"); return; }
+      const idx = c.messages.indexOf(m);
+      if (idx < 0) { toast("Message already removed", "err"); return; }
+      c.messages.splice(idx, 1);
+      save();
+      renderMessages();
+      toast("Message deleted", "ok");
+    });
+    const speakBtn = wrap.querySelector(".mini-btn.speak");
+    if (speakBtn) speakBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const txt = (m.display || m.content || "").replace(/\s+/g, " ").trim().slice(0, 600);
+      if (!txt) return;
+      const prev = ttsOn; ttsOn = true;
+      speakIfOn(txt, () => { ttsOn = prev; });
+      if (!prev) toast("Speaking…", "ok");
+    });
+
+    // ---- Fill bubble (best-effort; never breaks the buttons) ----
+    try {
     if (m.pending && m.type === "compare") {
       bubble.innerHTML = '<div class="cmp-grid">' + (m.cols || []).map((col) =>
         `<div class="cmp-col"><h5>${escapeHtml(col.label)}<em>${col.ms ? col.ms + "ms" : "…"}</em></h5><div class="cmp-body"><span class="typing"><i></i><i></i><i></i></span></div></div>`
@@ -584,38 +643,11 @@
       bindCodeActions(bubble);
       renderMermaid(bubble);
     }
+    } catch (renderErr) {
+      try { bubble.textContent = String(m.display || m.content || ""); } catch (_) {}
+      console.warn("msg render", renderErr);
+    }
 
-    wrap.querySelector(".copy").addEventListener("click", async (e) => {
-      try {
-        const txt = (m.type === "image" || m.type === "video") ? (m.mediaUrl || m.prompt || m.content || "") : (m.content || "");
-        await navigator.clipboard.writeText(txt);
-        const _lbl = e.currentTarget.querySelector(".lbl");
-        if (_lbl) { _lbl.textContent = "Copied!"; setTimeout(() => (_lbl.textContent = "Copy"), 1400); }
-      } catch (_) {}
-    });
-    const regen = wrap.querySelector(".regen");
-    if (regen) regen.addEventListener("click", () => regenerate());
-    const editBtn = wrap.querySelector(".mini-btn.edit");
-    if (editBtn) editBtn.addEventListener("click", () => editUserMessage(m));
-    const delBtn = wrap.querySelector(".mini-btn.del");
-    if (delBtn) delBtn.addEventListener("click", () => {
-      const c = currentChat();
-      if (!c || streaming) return;
-      const idx = c.messages.indexOf(m);
-      if (idx < 0) return;
-      c.messages.splice(idx, 1);
-      save();
-      renderMessages();
-      toast("Message deleted", "ok");
-    });
-    const speakBtn = wrap.querySelector(".mini-btn.speak");
-    if (speakBtn) speakBtn.addEventListener("click", () => {
-      const txt = (m.display || m.content || "").replace(/\s+/g, " ").trim().slice(0, 600);
-      if (!txt) return;
-      const prev = ttsOn; ttsOn = true;
-      speakIfOn(txt, () => { ttsOn = prev; });
-      if (!prev) toast("Speaking…", "ok");
-    });
     return wrap;
   }
 
@@ -3047,9 +3079,11 @@ print("POWERED BY SEA")`,
 
   /* ---------- Send flow ---------- */
   async function sendMessage(presetText, reuseLastUser = false) {
-    if (streaming) { // stop
-      abortCtrl?.abort();
-      return;
+    if (streaming) {
+      if (abortCtrl) { abortCtrl.abort(); return; }
+      // stuck streaming flag (previous crash) — unstick and continue
+      streaming = false;
+      sendBtn.classList.remove("streaming");
     }
     const text = (presetText ?? input.value).trim();
     // URL auto-summarize flag — MUST be declared before first use (TDZ bug fix)
@@ -3143,12 +3177,16 @@ print("POWERED BY SEA")`,
 
     streaming = true;
     sendBtn.classList.add("streaming");
-    const bubble = messagesEl.lastElementChild.querySelector(".bubble");
     let lastPaint = 0;
     const t0 = performance.now();
     let streamStart = 0;
     let lastLen = 0;
     let cps = 0;
+    let bubble = null;
+    try {
+      bubble = messagesEl.lastElementChild.querySelector(".bubble");
+    } catch (_) {}
+    if (!bubble) bubble = { innerHTML: "" };
 
     yieldCb = (full, think) => {
       pending.content = full;
@@ -3917,6 +3955,57 @@ print("POWERED BY SEA")`,
   // Gallery
   const galleryBtn = $("#galleryBtn");
   if (galleryBtn) galleryBtn.addEventListener("click", () => { closeSidebar(); openGallery(); });
+
+  // Delegated backup: msg action buttons (works even if per-node bind missed)
+  messagesEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".msg-actions .mini-btn");
+    if (!btn) return;
+    const wrap = btn.closest(".msg");
+    if (!wrap) return;
+    // find message object by index in DOM order
+    const c = currentChat();
+    if (!c) return;
+    const nodes = Array.from(messagesEl.querySelectorAll(":scope > .msg"));
+    const di = nodes.indexOf(wrap);
+    if (di < 0 || di >= c.messages.length) return;
+    const m = c.messages[di];
+    if (!m) return;
+    if (btn.classList.contains("copy")) {
+      const txt = (m.type === "image" || m.type === "video") ? (m.mediaUrl || m.prompt || m.content || "") : (m.content || "");
+      (async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(txt);
+          else throw 0;
+          const lbl = btn.querySelector(".lbl");
+          if (lbl) { lbl.textContent = "Copied!"; setTimeout(() => (lbl.textContent = "Copy"), 1400); }
+          toast("Copied to clipboard", "ok");
+        } catch (_) {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = txt; ta.style.cssText = "position:fixed;opacity:0;left:-9999px";
+            document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+            const lbl = btn.querySelector(".lbl");
+            if (lbl) { lbl.textContent = "Copied!"; setTimeout(() => (lbl.textContent = "Copy"), 1400); }
+            toast("Copied to clipboard", "ok");
+          } catch (_) { toast("Copy failed", "err"); }
+        }
+      })();
+      return;
+    }
+    if (btn.classList.contains("edit")) { editUserMessage(m); return; }
+    if (btn.classList.contains("del")) {
+      if (streaming) { toast("Wait for reply to finish first", "err"); return; }
+      const idx = c.messages.indexOf(m);
+      if (idx >= 0) { c.messages.splice(idx, 1); save(); renderMessages(); toast("Message deleted", "ok"); }
+      return;
+    }
+    if (btn.classList.contains("speak")) {
+      const txt = (m.display || m.content || "").replace(/\s+/g, " ").trim().slice(0, 600);
+      if (txt) { const prev = ttsOn; ttsOn = true; speakIfOn(txt, () => { ttsOn = prev; }); if (!prev) toast("Speaking…", "ok"); }
+      return;
+    }
+    if (btn.classList.contains("regen")) { regenerate(); return; }
+  }); // bubble phase: per-node handlers run first + stopPropagation; this is backup only
 
   sendBtn.addEventListener("click", () => sendMessage());
   input.addEventListener("input", autoGrow);
