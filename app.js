@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-16";
+  const SEA_BUILD = "20261205-17";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -2362,6 +2362,7 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1"/><path d="M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"/></svg>', label: "Export chat as JSON", hint: "", run: () => exportChat("json") },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h2M8 17h4M14 13h2M14 17h2"/></svg>', label: "Save chat as PDF", hint: "print", run: () => exportChat("pdf") },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', label: "Copy share link for this chat", hint: "", run: () => shareChatLink() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>', label: "Toggle sidebar (show / hide)", hint: "Ctrl+B", run: () => toggleSidebar() },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>', label: "Toggle focus mode (hide sidebar)", hint: "Ctrl+Shift+Z", run: () => { const b = $("#focusBtn"); b && b.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>', label: "Search in this chat", hint: "Ctrl+F", run: () => { const b = $("#chatSearchBtn"); b && b.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>', label: "Raise creativity (more imaginative)", hint: "", run: () => { creativity = Math.min(100, creativity + 15); const tr = $("#tempRange"); if (tr) tr.value = creativity; const tv = $("#tempVal"); if (tv) tv.textContent = creativity; save(); toast("Creativity → " + creativity, "ok"); } },
@@ -2444,6 +2445,12 @@ print("POWERED BY SEA")`,
       e.preventDefault();
       const b = $("#focusBtn");
       b && b.click();
+      return;
+    }
+    // Ctrl+B → toggle sidebar (ChatGPT-style)
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "b" || e.key === "B")) {
+      e.preventDefault();
+      toggleSidebar();
       return;
     }
 
@@ -2828,8 +2835,44 @@ print("POWERED BY SEA")`,
   }
 
   /* ---------- Sidebar (mobile) ---------- */
-  function openSidebar() { sidebar.classList.add("open"); overlay.classList.add("show"); menuBtn.classList.add("x"); }
-  function closeSidebar() { sidebar.classList.remove("open"); overlay.classList.remove("show"); menuBtn.classList.remove("x"); }
+  function isMobileNav() { return window.matchMedia("(max-width:900px)").matches; }
+
+  function openSidebar() {
+    if (isMobileNav()) {
+      sidebar.classList.add("open");
+      overlay.classList.add("show");
+      menuBtn.classList.add("x");
+    } else {
+      // expand sidebar (ChatGPT-style)
+      document.getElementById("app").classList.remove("sb-collapsed");
+      menuBtn.setAttribute("aria-expanded", "true");
+      try { localStorage.setItem("sea_ai_sb", "1"); } catch (_) {}
+    }
+  }
+
+  function closeSidebar() {
+    if (isMobileNav()) {
+      sidebar.classList.remove("open");
+      overlay.classList.remove("show");
+      menuBtn.classList.remove("x");
+    }
+    // Desktop: only the toggle button collapses the sidebar (like ChatGPT)
+  }
+
+  function toggleSidebar() {
+    if (isMobileNav()) {
+      const open = !sidebar.classList.contains("open");
+      sidebar.classList.toggle("open", open);
+      overlay.classList.toggle("show", open);
+      menuBtn.classList.toggle("x", open);
+      menuBtn.setAttribute("aria-expanded", String(open));
+      return;
+    }
+    const app = document.getElementById("app");
+    const collapsed = app.classList.toggle("sb-collapsed");
+    menuBtn.setAttribute("aria-expanded", String(!collapsed));
+    try { localStorage.setItem("sea_ai_sb", collapsed ? "0" : "1"); } catch (_) {}
+  }
 
   /* ---------- Auto-grow textarea ---------- */
   function autoGrow() {
@@ -2853,7 +2896,9 @@ print("POWERED BY SEA")`,
   };
   window.addEventListener("pointerdown", firstTouch);
 
-  menuBtn.addEventListener("click", openSidebar);
+  menuBtn.addEventListener("click", toggleSidebar);
+  menuBtn.title = "Toggle sidebar (Ctrl+B)";
+  menuBtn.setAttribute("aria-expanded", "true");
   overlay.addEventListener("click", closeSidebar);
   newChatBtn.addEventListener("click", () => newChat());
   clearBtn.addEventListener("click", () => {
@@ -3268,6 +3313,21 @@ print("POWERED BY SEA")`,
   else activeId = chats[0].id;
   renderHistory();
   renderMessages();
+  // ChatGPT-style sidebar: restore collapse preference (desktop only)
+  try {
+    if (!isMobileNav() && localStorage.getItem("sea_ai_sb") === "0") {
+      document.getElementById("app").classList.add("sb-collapsed");
+      menuBtn.setAttribute("aria-expanded", "false");
+    }
+  } catch (_) {}
+  window.addEventListener("resize", () => {
+    // leaving mobile → clear drawer state so desktop collapse works cleanly
+    if (!isMobileNav()) {
+      sidebar.classList.remove("open");
+      overlay.classList.remove("show");
+      menuBtn.classList.remove("x");
+    }
+  });
   // Mega Pack 2: open shared chat link if present
   setTimeout(() => { try { tryImportShareLink(); } catch (_) {} }, 60);
   // set default active swatch
