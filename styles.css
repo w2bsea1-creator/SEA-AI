@@ -3924,14 +3924,22 @@ body.cp-editing .custom-panel{pointer-events:auto}
 /* dim rest slightly while editing so targets pop */
 body.cp-editing #stage{filter:saturate(1.05)}
 
-/* custom uploaded photo background */
-body.theme-custom.cp-has-photo{
+/* custom uploaded photo background — strongest possible rules */
+body.theme-custom.cp-has-photo,
+body.theme-custom[data-cpbg="photo"],
+body.cp-has-photo{
   background-image:var(--cp-photo) !important;
   background-size:cover !important;
   background-position:center !important;
   background-repeat:no-repeat !important;
   background-attachment:fixed !important;
 }
+/* keep a light veil only — photo must stay visible */
 body.theme-custom.cp-has-photo::after{
-  background:rgba(4,6,16,.35) !important;
+  background:rgba(4,6,16,.18) !important;
+}
+/* calm the aurora overlay so the photo reads clearly */
+body.theme-custom.cp-has-photo::before{
+  opacity:.35 !important;
+  animation:none !important;
 }

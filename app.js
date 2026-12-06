@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-46";
+  const SEA_BUILD = "20261205-47";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1804,21 +1804,69 @@
   function cpApplyBg() {
     const b = document.body;
     const bg = cpState.bg || "aurora";
-    b.setAttribute("data-cpbg", bg);
-    if (cpState.bgCustom) {
-      b.style.setProperty("--cp-photo", 'url("' + cpState.bgCustom + '")');
-      b.classList.add("cp-has-photo");
-    } else {
-      b.style.removeProperty("--cp-photo");
-      b.classList.remove("cp-has-photo");
-    }
     try {
+      if (cpState.bgCustom) {
+        // photo wins: dedicated mode + inline !important (beats stylesheet !important)
+        b.setAttribute("data-cpbg", "photo");
+        b.classList.add("cp-has-photo");
+        b.style.setProperty("--cp-photo", 'url("' + cpState.bgCustom + '")');
+        b.style.setProperty("background-image", 'url("' + cpState.bgCustom + '")', "important");
+        b.style.setProperty("background-size", "cover", "important");
+        b.style.setProperty("background-position", "center", "important");
+        b.style.setProperty("background-repeat", "no-repeat", "important");
+        b.style.setProperty("background-attachment", "fixed", "important");
+      } else {
+        b.setAttribute("data-cpbg", bg);
+        b.classList.remove("cp-has-photo");
+        b.style.removeProperty("--cp-photo");
+        b.style.removeProperty("background-image");
+        b.style.removeProperty("background-size");
+        b.style.removeProperty("background-position");
+        b.style.removeProperty("background-repeat");
+        b.style.removeProperty("background-attachment");
+      }
       document.querySelectorAll("#cpBgs .cp-bg").forEach((el) => {
         el.classList.toggle("active", (el.dataset.bg || "aurora") === bg && !cpState.bgCustom);
       });
       const clr = cpEl("cpBgClear");
       if (clr) clr.classList.toggle("hidden", !cpState.bgCustom);
-    } catch (_) {}
+    } catch (err) {
+      console.warn("cpApplyBg", err);
+    }
+  }
+
+  /* shrink upload → manageable data-URL (avoids CSS/localStorage failures) */
+  function cpProcessImage(file) {
+    return new Promise((resolve, reject) => {
+      const rd = new FileReader();
+      rd.onerror = () => reject(new Error("read"));
+      rd.onload = () => {
+        const img = new Image();
+        img.onerror = () => resolve(String(rd.result)); // not decodable → keep raw
+        img.onload = () => {
+          try {
+            const MAX = 1920;
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (!w || !h) { resolve(String(rd.result)); return; }
+            const scale = Math.min(1, MAX / Math.max(w, h));
+            if (scale === 1 && rd.result.length < 1500000) { resolve(String(rd.result)); return; }
+            w = Math.max(1, Math.round(w * scale));
+            h = Math.max(1, Math.round(h * scale));
+            const cv = document.createElement("canvas");
+            cv.width = w; cv.height = h;
+            const ctx = cv.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            // keep PNG alpha if source was png, else jpeg
+            const isPng = /^data:image\/png/i.test(String(rd.result));
+            const out = isPng ? cv.toDataURL("image/png") : cv.toDataURL("image/jpeg", 0.85);
+            resolve(out);
+          } catch (_) { resolve(String(rd.result)); }
+        };
+        img.src = String(rd.result);
+      };
+      rd.readAsDataURL(file);
+    });
   }
 
   function cpStyleText(st) {
@@ -2061,21 +2109,25 @@
     });
     const file = cpEl("cpBgFile");
     if (file) file.addEventListener("change", () => {
-      const f = file.files && file.files[0];
-      if (!f) return;
-      if (!/^image\//.test(f.type) && !/\.(png|jpe?g|webp|gif)$/i.test(f.name)) {
-        toast("PNG / JPG / WEBP / GIF only");
-        return;
+      try {
+        const f = file.files && file.files[0];
+        if (!f) return;
+        if (!/^image\//.test(f.type) && !/\.(png|jpe?g|webp|gif)$/i.test(f.name)) {
+          toast("PNG / JPG / WEBP / GIF only");
+          file.value = "";
+          return;
+        }
+        if (f.size > 12 * 1024 * 1024) { toast("Max 12 MB image"); file.value = ""; return; }
+        toast("Loading photo…");
+        cpProcessImage(f).then((data) => {
+          cpState.bgCustom = data;
+          cpApplyBg();
+          toast("Photo applied!  Apply & Save to keep it");
+        }).catch(() => toast("Could not read image"));
+      } catch (err) {
+        console.warn("bg upload", err);
+        toast("Upload failed — try another image");
       }
-      if (f.size > 8 * 1024 * 1024) { toast("Max 8 MB image"); return; }
-      const rd = new FileReader();
-      rd.onload = () => {
-        cpState.bgCustom = String(rd.result);
-        cpApplyBg();
-        toast("Photo set — Apply & Save to keep it");
-      };
-      rd.onerror = () => toast("Could not read image");
-      rd.readAsDataURL(f);
     });
     const clr = cpEl("cpBgClear");
     if (clr) clr.addEventListener("click", (ev) => {
