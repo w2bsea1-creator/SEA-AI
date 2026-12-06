@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-39";
+  const SEA_BUILD = "20261205-40";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -89,6 +89,7 @@
   const LS_CHAINS = "sea_ai_chains_v1";
   const LS_HERO = "sea_ai_hero_v1";
   let agentOn = false;      // Mega Pack 7: agent mode
+  let uiMorph = 0;          // v40: 0=normal · 1=ghost · 2=ultra
   let rlUntil = 0;          // v38: free-tier cooldown end (ms epoch)
   let rlSecs = 45;          // v38: cooldown length in seconds
   let rlProxyUntil = 0;     // v38: /api/ask (Vercel IP) rate-limited — prefer direct next
@@ -1717,6 +1718,41 @@
     }
   }
 
+  /* ---------- Two-stage UI morph: Normal → Ghost → Ultra (v40) ---------- */
+  const MORPH_NAMES = ["Normal UI", "👻 Ghost Glass", "⚡ Ultra Glow"];
+  function applyMorph(level, silent) {
+    uiMorph = ((level % 3) + 3) % 3;
+    const b = document.body;
+    b.classList.toggle("theme-ghost", uiMorph >= 1);
+    b.classList.toggle("theme-ultra", uiMorph >= 2);
+    // floating energy orbs (ultra only)
+    try {
+      let orbs = document.getElementById("morphOrbs");
+      if (uiMorph >= 2) {
+        if (!orbs) {
+          orbs = document.createElement("div");
+          orbs.id = "morphOrbs";
+          orbs.setAttribute("aria-hidden", "true");
+          orbs.innerHTML = '<div class="morph-orb o1"></div><div class="morph-orb o2"></div><div class="morph-orb o3"></div>';
+          b.appendChild(orbs);
+        }
+      } else if (orbs) orbs.remove();
+    } catch (_) {}
+    // buttons
+    try {
+      const mb = document.getElementById("morphBtn");
+      if (mb) {
+        mb.setAttribute("aria-pressed", String(uiMorph > 0));
+        mb.title = "Transform UI: " + MORPH_NAMES[uiMorph] + " → next";
+      }
+      const lbl = document.getElementById("morphToolLabel");
+      if (lbl) lbl.textContent = "UI: " + MORPH_NAMES[uiMorph];
+    } catch (_) {}
+    try { localStorage.setItem("sea_ai_morph_v1", String(uiMorph)); } catch (_) {}
+    if (!silent) toast("UI Transform → " + MORPH_NAMES[uiMorph], uiMorph === 0 ? "" : "ok");
+  }
+  function cycleMorph() { applyMorph(uiMorph + 1); }
+
   /* ---------- Mega Pack 7 binds: agent / url / magic / tools ---------- */
   (function bindMega7() {
     const ab = document.getElementById("agentBtn");
@@ -1736,6 +1772,24 @@
     });
     const mb = document.getElementById("magicBtn");
     if (mb) mb.addEventListener("click", () => magicPrompt());
+    // v40: UI morph button
+    const morphB = document.getElementById("morphBtn");
+    if (morphB) morphB.addEventListener("click", cycleMorph);
+    const morphT = document.getElementById("morphToolBtn");
+    if (morphT) morphT.addEventListener("click", () => {
+      try {
+        const menu = document.getElementById("toolsMenu");
+        const tog = document.getElementById("toolsToggle");
+        if (menu) menu.classList.remove("open");
+        if (tog) tog.setAttribute("aria-expanded", "false");
+      } catch (_) {}
+      cycleMorph();
+    });
+    // restore persisted morph
+    try {
+      const saved = parseInt(localStorage.getItem("sea_ai_morph_v1") || "0", 10);
+      if (saved >= 1 && saved <= 2) applyMorph(saved, true);
+    } catch (_) {}
     try { if (localStorage.getItem("sea_ai_hud_v1") === "1") { hudOn = false; setHud(true); } } catch (_) {}
     document.addEventListener("keydown", (e) => {
       if (e.ctrlKey && e.shiftKey && (e.key === "A" || e.key === "a") && !(e.target && e.target.closest && e.target.closest(".cmdk-input"))) {
@@ -4514,6 +4568,7 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>', label: "Magic Prompt", hint: "AI upgrades your prompt", run: () => { magicPrompt(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 4-6"/></svg>', label: "Toggle live stats HUD", hint: "ms · tokens · speed", run: () => { setHud(!hudOn); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', label: "All functions — full directory", hint: "every tool in one place", run: () => { closeSidebar(); openModal($("#funcsModal")); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>', label: "Transform UI (Ghost / Ultra)", hint: "morph theme + layout", run: () => { closeSidebar(); cycleMorph(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>', label: "Open SEA AI Studio (Knowledge / Personas / Data / Reminders / Chains)", hint: "", run: () => { closeSidebar(); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>', label: "Add document to Knowledge Base", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="kb"]'); if (t) t.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>', label: "Create custom persona", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="persona"]'); if (t) t.click(); } },

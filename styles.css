@@ -3327,3 +3327,278 @@ pre{max-width:100%}
   .funcs-card{width:96vw; max-height:90vh}
   .fc-txt i{font-size:11px}
 }
+
+
+/* ================= TWO-STAGE UI MORPH: GHOST → ULTRA (v40) ================= */
+/* body.theme-ghost = stage 1 · body.theme-ultra = stage 2 (implies ghost) */
+
+/* ---------- shared morph button ---------- */
+.morph-btn{
+  background:linear-gradient(135deg, rgba(34,211,238,.16), rgba(236,72,153,.16));
+  border-color:color-mix(in srgb,var(--a1) 40%,transparent);
+}
+.morph-btn:hover{
+  background:linear-gradient(135deg, rgba(34,211,238,.34), rgba(236,72,153,.34));
+  box-shadow:0 0 18px color-mix(in srgb,var(--a1) 45%,transparent);
+  transform:translateY(-1px) rotate(-8deg);
+}
+body.theme-ghost .morph-btn,
+body.theme-ultra .morph-btn{
+  border-color:rgba(236,72,153,.65);
+  color:#f9a8d4;
+  box-shadow:0 0 14px rgba(236,72,153,.4);
+}
+body.theme-ultra .morph-btn{
+  animation:morphPulse 1.6s ease-in-out infinite;
+}
+@keyframes morphPulse{
+  0%,100%{box-shadow:0 0 12px rgba(236,72,153,.45)}
+  50%{box-shadow:0 0 26px rgba(34,211,238,.7), 0 0 40px rgba(236,72,153,.4)}
+}
+
+/* ============================================================
+   STAGE 1 — GHOST GLASS + NEON GLOW
+   ============================================================ */
+body.theme-ghost{
+  --panel:rgba(255,255,255,.06);
+  --panel2:rgba(255,255,255,.10);
+  --border:rgba(147,197,253,.22);
+}
+/* stronger aurora */
+body.theme-ghost::before{
+  opacity:.85 !important;
+  animation-duration:10s !important;
+  filter:saturate(1.5);
+}
+/* glass topbar */
+body.theme-ghost #topbar{
+  background:rgba(8,12,28,.55) !important;
+  backdrop-filter:blur(22px) saturate(1.4);
+  -webkit-backdrop-filter:blur(22px) saturate(1.4);
+  border-bottom:1px solid rgba(147,197,253,.28) !important;
+  box-shadow:0 0 24px rgba(34,211,238,.14), inset 0 -1px 0 rgba(236,72,153,.18);
+}
+/* glass sidebar */
+body.theme-ghost #sidebar{
+  background:rgba(8,12,28,.6) !important;
+  backdrop-filter:blur(22px) saturate(1.4);
+  -webkit-backdrop-filter:blur(22px) saturate(1.4);
+  border-right:1px solid rgba(168,85,247,.3) !important;
+  box-shadow:8px 0 32px rgba(168,85,247,.12);
+}
+/* glass composer */
+body.theme-ghost #composer{
+  background:rgba(10,14,32,.55) !important;
+  backdrop-filter:blur(24px) saturate(1.5);
+  -webkit-backdrop-filter:blur(24px) saturate(1.5);
+  border-color:rgba(34,211,238,.4) !important;
+  box-shadow:0 0 28px rgba(34,211,238,.2), 0 0 60px rgba(168,85,247,.12), inset 0 0 24px rgba(34,211,238,.05) !important;
+}
+body.theme-ghost #composer:focus-within{
+  border-color:rgba(236,72,153,.55) !important;
+  box-shadow:0 0 36px rgba(236,72,153,.3), 0 0 80px rgba(34,211,238,.18) !important;
+}
+/* neon outline every interactive control */
+body.theme-ghost .icon-btn,
+body.theme-ghost .composer-btn,
+body.theme-ghost .side-tool,
+body.theme-ghost .chip,
+body.theme-ghost .model-pill,
+body.theme-ghost .temp-pill{
+  border-color:rgba(147,197,253,.3) !important;
+  background:rgba(255,255,255,.06) !important;
+  backdrop-filter:blur(8px);
+}
+body.theme-ghost .icon-btn:hover,
+body.theme-ghost .composer-btn:hover,
+body.theme-ghost .side-tool:hover,
+body.theme-ghost .chip:hover{
+  border-color:rgba(34,211,238,.7) !important;
+  box-shadow:0 0 16px rgba(34,211,238,.4), inset 0 0 10px rgba(34,211,238,.12);
+  color:#a5f3fc;
+}
+/* messages glass */
+body.theme-ghost .msg.ai .bubble{
+  background:rgba(12,18,40,.55) !important;
+  backdrop-filter:blur(14px);
+  border:1px solid rgba(34,211,238,.28);
+  box-shadow:0 0 18px rgba(34,211,238,.12);
+}
+body.theme-ghost .msg.user .bubble{
+  background:linear-gradient(135deg, rgba(168,85,247,.45), rgba(236,72,153,.45)) !important;
+  backdrop-filter:blur(14px);
+  border:1px solid rgba(236,72,153,.5);
+  box-shadow:0 0 22px rgba(236,72,153,.28);
+}
+/* modal glass */
+body.theme-ghost .modal-card{
+  background:rgba(8,12,28,.72) !important;
+  backdrop-filter:blur(26px) saturate(1.4);
+  border-color:rgba(34,211,238,.35) !important;
+  box-shadow:0 0 40px rgba(34,211,238,.2), 0 0 80px rgba(168,85,247,.12) !important;
+}
+/* send button ghost neon */
+body.theme-ghost #sendBtn{
+  box-shadow:0 0 22px rgba(34,211,238,.55), 0 0 44px rgba(168,85,247,.3) !important;
+}
+/* ---- GHOST: button positions shift ---- */
+body.theme-ghost #topMorePanel{ order:-1; } /* superpowers cluster jumps left */
+body.theme-ghost #composer{ padding-left:14px; }
+body.theme-ghost #attachBtn{ order:2; }       /* attach moves right of input visually via order */
+body.theme-ghost #input{ order:1; }
+body.theme-ghost #styleToggleBtn{ order:3; }
+body.theme-ghost #micBtn{ order:4; }
+body.theme-ghost #sendBtn{ order:5; margin-left:4px; }
+/* sidebar tools reorder */
+body.theme-ghost .tools-wrap{ order:-1; }
+
+/* ============================================================
+   STAGE 2 — ULTRA (everything ghost + double intensity + FX)
+   ============================================================ */
+body.theme-ultra{
+  --panel:rgba(255,255,255,.08);
+  --panel2:rgba(255,255,255,.13);
+  --border:rgba(236,72,153,.3);
+}
+body.theme-ultra::before{
+  opacity:1 !important;
+  animation-duration:6s !important;
+  filter:saturate(2) brightness(1.15);
+}
+/* ultra topbar — floating glass dock look */
+body.theme-ultra #topbar{
+  background:rgba(6,8,22,.5) !important;
+  backdrop-filter:blur(28px) saturate(1.6);
+  border-bottom:1px solid rgba(236,72,153,.4) !important;
+  box-shadow:0 0 36px rgba(236,72,153,.28), 0 0 70px rgba(34,211,238,.18), inset 0 -1px 0 rgba(34,211,238,.3);
+  margin:6px 8px 0;
+  border-radius:0 0 18px 18px;
+}
+body.theme-ultra #sidebar{
+  background:rgba(6,8,22,.62) !important;
+  backdrop-filter:blur(28px) saturate(1.6);
+  border-right:1px solid rgba(236,72,153,.38) !important;
+  box-shadow:10px 0 40px rgba(236,72,153,.16), 0 0 60px rgba(34,211,238,.1);
+}
+body.theme-ultra #composer{
+  background:rgba(8,10,26,.55) !important;
+  backdrop-filter:blur(28px) saturate(1.6);
+  border-color:rgba(236,72,153,.5) !important;
+  box-shadow:0 0 40px rgba(236,72,153,.32), 0 0 90px rgba(34,211,238,.2), inset 0 0 30px rgba(236,72,153,.06) !important;
+  transform:translateY(-4px);
+  border-radius:26px;
+}
+/* double-intensity neon on all controls */
+body.theme-ultra .icon-btn,
+body.theme-ultra .composer-btn,
+body.theme-ultra .side-tool,
+body.theme-ultra .chip{
+  border-color:rgba(236,72,153,.4) !important;
+  background:rgba(255,255,255,.08) !important;
+  box-shadow:0 0 8px rgba(236,72,153,.15);
+}
+body.theme-ultra .icon-btn:hover,
+body.theme-ultra .composer-btn:hover,
+body.theme-ultra .side-tool:hover,
+body.theme-ultra .chip:hover{
+  border-color:rgba(34,211,238,.85) !important;
+  box-shadow:0 0 22px rgba(34,211,238,.55), 0 0 40px rgba(168,85,247,.3), inset 0 0 14px rgba(34,211,238,.18);
+  transform:translateY(-2px);
+  color:#cffafe;
+}
+body.theme-ultra .msg.ai .bubble{
+  background:rgba(10,14,36,.6) !important;
+  backdrop-filter:blur(16px);
+  border:1px solid rgba(236,72,153,.4);
+  box-shadow:0 0 24px rgba(236,72,153,.2), 0 0 48px rgba(34,211,238,.1);
+}
+body.theme-ultra .msg.user .bubble{
+  background:linear-gradient(135deg, rgba(236,72,153,.55), rgba(168,85,247,.55)) !important;
+  border:1px solid rgba(251,191,36,.55);
+  box-shadow:0 0 30px rgba(236,72,153,.4), 0 0 60px rgba(168,85,247,.2);
+}
+body.theme-ultra .modal-card{
+  background:rgba(6,8,22,.78) !important;
+  backdrop-filter:blur(30px) saturate(1.5);
+  border-color:rgba(236,72,153,.5) !important;
+  box-shadow:0 0 56px rgba(236,72,153,.32), 0 0 110px rgba(34,211,238,.18) !important;
+}
+body.theme-ultra #sendBtn{
+  box-shadow:0 0 30px rgba(236,72,153,.65), 0 0 60px rgba(34,211,238,.4) !important;
+  animation:sendGlow 1.8s ease-in-out infinite;
+}
+@keyframes sendGlow{
+  0%,100%{box-shadow:0 0 22px rgba(236,72,153,.5), 0 0 44px rgba(34,211,238,.25)}
+  50%{box-shadow:0 0 40px rgba(236,72,153,.85), 0 0 80px rgba(34,211,238,.5), 0 0 120px rgba(168,85,247,.3)}
+}
+/* model pill + temp glow */
+body.theme-ultra .model-pill,
+body.theme-ultra .temp-pill{
+  border-color:rgba(34,211,238,.55) !important;
+  box-shadow:0 0 16px rgba(34,211,238,.3);
+  background:rgba(34,211,238,.08) !important;
+}
+
+/* ---- ULTRA: bigger button position changes ---- */
+/* topbar: Discover first, Voice last */
+body.theme-ultra .tb-cluster[aria-label="Discover"]{ order:-2; }
+body.theme-ultra .tb-cluster[aria-label="Voice"]{ order:10; }
+body.theme-ultra .tb-cluster[aria-label="AI superpowers"]{ order:-1; }
+body.theme-ultra .tb-cluster[aria-label="Search & research"]{ order:0; }
+body.theme-ultra .tb-cluster[aria-label="Export & save"]{ order:5; }
+body.theme-ultra .tb-cluster[aria-label="Workspace tools"]{ order:6; }
+/* composer: send jumps to LEFT, attach far right */
+body.theme-ultra #composer{ padding:12px 14px 12px 14px; gap:8px; }
+body.theme-ultra #sendBtn{ order:-1; margin-left:0; margin-right:2px; }
+body.theme-ultra #input{ order:1; }
+body.theme-ultra #attachBtn{ order:5; }
+body.theme-ultra #styleToggleBtn{ order:2; }
+body.theme-ultra #micBtn{ order:3; }
+/* sidebar: New Chat floats visually first via tools order */
+body.theme-ultra .tools-wrap{ order:-1; }
+body.theme-ultra #newChatBtn,
+body.theme-ghost #newChatBtn{
+  box-shadow:0 0 18px rgba(236,72,153,.35);
+}
+
+/* floating energy orbs (ultra only) */
+body.theme-ultra .morph-orb{
+  position:fixed;pointer-events:none;z-index:0;border-radius:50%;
+  filter:blur(60px);opacity:.35;
+  animation:orbFloat 12s ease-in-out infinite;
+}
+body.theme-ultra .morph-orb.o1{
+  width:280px;height:280px;top:8%;right:6%;
+  background:radial-gradient(circle,#22d3ee,transparent 70%);
+}
+body.theme-ultra .morph-orb.o2{
+  width:320px;height:320px;bottom:10%;left:4%;
+  background:radial-gradient(circle,#ec4899,transparent 70%);
+  animation-delay:-5s;
+}
+body.theme-ultra .morph-orb.o3{
+  width:220px;height:220px;top:40%;left:40%;
+  background:radial-gradient(circle,#a855f7,transparent 70%);
+  animation-delay:-8s;
+}
+@keyframes orbFloat{
+  0%,100%{transform:translate(0,0) scale(1)}
+  33%{transform:translate(30px,-40px) scale(1.12)}
+  66%{transform:translate(-24px,26px) scale(.92)}
+}
+/* scanline sheen (ultra) */
+body.theme-ultra #stage::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:4;
+  background:repeating-linear-gradient(0deg, transparent 0 3px, rgba(34,211,238,.02) 3px 4px);
+  mix-blend-mode:screen;
+}
+
+/* responsive: keep morph usable on mobile */
+@media (max-width:900px){
+  body.theme-ultra #topbar{ margin:4px 4px 0; }
+  body.theme-ghost #composer,
+  body.theme-ultra #composer{ transform:none; }
+}
+@media (max-width:520px){
+  body.theme-ultra .morph-orb{ display:none; }
+}
