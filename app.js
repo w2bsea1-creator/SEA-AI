@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-26";
+  const SEA_BUILD = "20261205-27";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -87,6 +87,7 @@
   const LS_CPERSONAS = "sea_ai_cpersonas_v1";
   const LS_REMINDERS = "sea_ai_reminders_v1";
   const LS_CHAINS = "sea_ai_chains_v1";
+  const LS_HERO = "sea_ai_hero_v1";
   let chats = [];            // [{id,title,messages:[{role,content}]}]
   let activeId = null;
   let streaming = false;
@@ -785,11 +786,35 @@
     return wrap;
   }
 
+  function heroHidden() {
+    try { return localStorage.getItem(LS_HERO) === "0"; } catch (_) { return false; }
+  }
+  function setHeroHidden(hidden) {
+    try { localStorage.setItem(LS_HERO, hidden ? "0" : "1"); } catch (_) {}
+    syncHeroUI();
+  }
+  function syncHeroUI() {
+    const hidden = heroHidden();
+    const c = currentChat();
+    const has = !!(c && c.messages.length);
+    if (emptyState) emptyState.classList.toggle("hidden", has || hidden);
+    const restore = document.getElementById("heroRestore");
+    if (restore) restore.classList.toggle("hidden", !(hidden && !has));
+    const lbl = document.getElementById("heroToggleLabel");
+    if (lbl) lbl.textContent = hidden ? "Show welcome" : "Hide welcome";
+    const tog = document.getElementById("heroToggleBtn");
+    if (tog) tog.setAttribute("aria-pressed", hidden ? "true" : "false");
+  }
+
   function renderMessages() {
     messagesEl.innerHTML = "";
     const c = currentChat();
     const has = c && c.messages.length;
-    emptyState.classList.toggle("hidden", !!has);
+    emptyState.classList.toggle("hidden", !!has || heroHidden());
+    try {
+      const restore = document.getElementById("heroRestore");
+      if (restore) restore.classList.toggle("hidden", !(heroHidden() && !has));
+    } catch (_) {}
     // hide stale follow-up suggestions when chat is empty / switched / cleared
     const srow = document.getElementById("suggestRow");
     if (srow && !has) srow.classList.add("hidden");
@@ -1186,6 +1211,26 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && menu.classList.contains("open")) { close(); tog.focus(); }
     });
+  })();
+
+  /* ---------- Welcome hero dismiss / restore ---------- */
+  (function bindHero() {
+    const dismiss = document.getElementById("heroDismiss");
+    const restore = document.getElementById("heroRestore");
+    const toggleBtn = document.getElementById("heroToggleBtn");
+    if (dismiss) dismiss.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setHeroHidden(true);
+    });
+    if (restore) restore.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setHeroHidden(false);
+    });
+    if (toggleBtn) toggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setHeroHidden(!heroHidden());
+    });
+    syncHeroUI();
   })();
 
   /* ---------- Knowledge Base ---------- */
@@ -1914,6 +1959,7 @@
     if (!c) return null;
     c.messages.push(msg);
     emptyState.classList.add("hidden");
+    try { document.getElementById("heroRestore").classList.add("hidden"); } catch (_) {}
     const node = msgNode(msg);
     messagesEl.appendChild(node);
     scrollBottom();
@@ -4274,6 +4320,8 @@ print("POWERED BY SEA")`,
     input.value = "";
     autoGrow();
     emptyState.classList.add("hidden");
+    try { document.getElementById("heroRestore").classList.add("hidden"); } catch (_) {}
+    syncHeroUI();
     if (reuseLastUser) {
       // previous nodes already rendered; only append the pending assistant node
       const lastNode = messagesEl.lastElementChild;
@@ -5228,6 +5276,7 @@ print("POWERED BY SEA")`,
   try { const fb = document.getElementById("folderBar"); if (fb) renderFolderBar(); } catch (_) {}
   try { refreshPersonaOptions(); } catch (_) {}
   try { renderKbList(); } catch (_) {}
+  try { syncHeroUI(); } catch (_) {}
   try { renderRemList(); } catch (_) {}
   try { renderChainList(); } catch (_) {}
   try { renderCpList(); } catch (_) {}

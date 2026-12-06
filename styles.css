@@ -2576,3 +2576,45 @@ img.gen-media{background:linear-gradient(110deg,rgba(255,255,255,.04) 30%,rgba(2
   .hero-title.chrome{letter-spacing:2.5px}
   .hero-crown svg{width:56px;height:32px}
 }
+
+
+/* ================= WELCOME HERO DISMISS / RESTORE ================= */
+.hero-dismiss{
+  position:absolute;top:14px;right:14px;z-index:5;
+  width:32px;height:32px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.14);
+  color:var(--muted);cursor:pointer;
+  transition:background .15s, color .15s, border-color .15s, transform .15s, box-shadow .18s;
+}
+.hero-dismiss:hover{
+  background:rgba(236,72,153,.18);
+  border-color:rgba(236,72,153,.55);
+  color:#fff;transform:rotate(90deg);
+  box-shadow:0 0 14px rgba(236,72,153,.4);
+}
+.hero-restore{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  margin:32px auto 0;
+  padding:10px 20px;border-radius:999px;
+  font-family:inherit;font-size:13px;font-weight:700;letter-spacing:.4px;
+  color:var(--muted);cursor:pointer;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.12);
+  transition:color .15s, border-color .18s, box-shadow .2s, background .2s, transform .15s;
+}
+.hero-restore:hover{
+  color:#fff;
+  border-color:color-mix(in srgb,var(--a1) 55%,transparent);
+  background:color-mix(in srgb,var(--a1) 12%,transparent);
+  box-shadow:0 0 22px color-mix(in srgb,var(--a1) 30%,transparent);
+  transform:translateY(-1px);
+}
+.hero-restore.hidden{display:none}
+/* tools toggle pressed state for welcome */
+#heroToggleBtn[aria-pressed="true"]{
+  border-color:color-mix(in srgb,var(--a1) 50%,transparent);
+  background:color-mix(in srgb,var(--a1) 12%,transparent);
+  color:#fff;
+}
