@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-47";
+  const SEA_BUILD = "20261205-48";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1743,13 +1743,15 @@
         }
       } else if (orbs) orbs.remove();
     } catch (_) {}
-    // custom studio panel
+    // custom studio: open panel on enter; FAB when closed
     try {
-      const cp = document.getElementById("customPanel");
-      if (cp) {
-        const on = uiMorph === 3;
-        cp.classList.toggle("hidden", !on);
-        cp.setAttribute("aria-hidden", String(!on));
+      if (uiMorph === 3) {
+        cpSetPanel(true);
+      } else {
+        const cp = document.getElementById("customPanel");
+        if (cp) { cp.classList.add("hidden"); cp.setAttribute("aria-hidden", "true"); }
+        const fab = document.getElementById("cpReopen");
+        if (fab) fab.classList.add("hidden");
       }
     } catch (_) {}
     // buttons
@@ -2167,6 +2169,23 @@
     cpApplyAll();
   }
 
+  function cpSetPanel(open) {
+    const p = cpEl("customPanel");
+    const fab = cpEl("cpReopen");
+    if (p) {
+      p.classList.toggle("hidden", !open);
+      p.setAttribute("aria-hidden", String(!open));
+    }
+    if (fab) fab.classList.toggle("hidden", !open || uiMorph !== 3);
+    if (open) {
+      document.body.classList.add("cp-editing");
+      cpRenderList();
+      if (cpSel) cpSelect(cpSel);
+    }
+    // panel closed but theme stays ON — chat must remain usable
+    if (!open) document.body.classList.remove("cp-editing");
+  }
+
   function bindCustomStudio() {
     cpRenderList();
     cpBindEditor();
@@ -2196,10 +2215,9 @@
       toast("All reset to default");
     });
     const close = cpEl("customClose");
-    if (close) close.addEventListener("click", () => {
-      document.body.classList.remove("cp-editing");
-      applyMorph(0);
-    });
+    if (close) close.addEventListener("click", () => cpSetPanel(false));
+    const reopen = cpEl("cpReopen");
+    if (reopen) reopen.addEventListener("click", () => cpSetPanel(true));
 
     cpLoad();
   }

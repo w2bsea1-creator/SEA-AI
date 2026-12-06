@@ -3943,3 +3943,80 @@ body.theme-custom.cp-has-photo::before{
   opacity:.35 !important;
   animation:none !important;
 }
+
+/* ---------- Custom Studio mobile professional (v48) ---------- */
+.cp-reopen{
+  position:fixed;right:14px;bottom:96px;z-index:125;
+  width:48px;height:48px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  border:1.5px solid rgba(168,85,247,.6);
+  background:rgba(10,12,28,.9);
+  backdrop-filter:blur(14px);
+  color:#e9d5ff;cursor:pointer;
+  box-shadow:0 0 22px rgba(168,85,247,.5), 0 8px 24px rgba(0,0,0,.4);
+  animation:cpFabIn .3s ease;
+  transition:transform .15s, box-shadow .15s;
+}
+.cp-reopen:hover{transform:scale(1.08);box-shadow:0 0 30px rgba(168,85,247,.75)}
+.cp-reopen:active{transform:scale(.94)}
+@keyframes cpFabIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+
+@media (max-width:900px){
+  /* bottom sheet — chat stays visible above */
+  .custom-panel{
+    top:auto !important;
+    left:0 !important;right:0 !important;
+    bottom:0 !important;
+    width:100% !important;
+    max-width:100% !important;
+    border-radius:20px 20px 0 0 !important;
+    border-left:none !important;border-right:none !important;border-bottom:none !important;
+    max-height:min(72vh, 560px) !important;
+    box-shadow:0 -12px 48px rgba(0,0,0,.55), 0 0 40px rgba(168,85,247,.25) !important;
+    animation:sheetUp .28s cubic-bezier(.2,.9,.3,1);
+    padding-bottom:env(safe-area-inset-bottom, 0);
+  }
+  @keyframes sheetUp{from{transform:translateY(30%);opacity:.5}to{transform:none;opacity:1}}
+  /* grab handle look on header */
+  .custom-panel .cp-head{
+    border-radius:20px 20px 0 0;
+    position:relative;
+    padding-top:14px;
+  }
+  .custom-panel .cp-head::before{
+    content:"";position:absolute;top:6px;left:50%;transform:translateX(-50%);
+    width:40px;height:4px;border-radius:99px;background:rgba(255,255,255,.35);
+  }
+  .custom-panel .cp-body{
+    max-height:min(58vh, 480px) !important;
+    padding-bottom:18px;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;
+  }
+  /* FAB sits above composer, not covering send */
+  .cp-reopen{bottom:110px;right:12px;width:46px;height:46px}
+  /* drag outlines only while sheet open — chat stays clean after close */
+  body.theme-custom:not(.cp-editing) [data-cp-el]{
+    outline:none !important;
+    box-shadow:none !important;
+    cursor:auto;
+  }
+  /* placed elements: keep off composer zone */
+  body.theme-custom [data-cp-el].cp-placed{
+    max-width:46vw;
+  }
+  /* photo bg: fixed attachment janky on mobile */
+  body.theme-custom.cp-has-photo,
+  body.theme-custom[data-cpbg="photo"],
+  body.cp-has-photo{
+    background-attachment:scroll !important;
+  }
+  /* ensure chat stage sits above photo veil but below sheet */
+  #stage{position:relative;z-index:1}
+}
+@media (max-width:420px){
+  .cp-colors{grid-template-columns:repeat(4,1fr)}
+  .cp-grads{grid-template-columns:repeat(8,1fr)}
+  .custom-panel .cp-body{gap:9px}
+  .cp-upload em{display:none}
+}
