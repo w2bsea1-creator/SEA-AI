@@ -2146,7 +2146,7 @@ img.gen-media{background:linear-gradient(110deg,rgba(255,255,255,.04) 30%,rgba(2
 /* --- Empty state: glass hero card (fills the screen nicely) --- */
 #emptyState{
   position:relative;max-width:860px;margin:28px auto 40px;
-  padding:44px 40px 40px;
+  padding:52px 44px 40px;
   background:linear-gradient(160deg, rgba(12,15,30,.62), rgba(10,13,26,.42));
   border:1px solid rgba(255,255,255,.09);
   border-radius:28px;
@@ -2579,8 +2579,10 @@ img.gen-media{background:linear-gradient(110deg,rgba(255,255,255,.04) 30%,rgba(2
 
 
 /* ================= WELCOME HERO DISMISS / RESTORE ================= */
-.hero-dismiss{
-  position:absolute;top:14px;right:14px;z-index:5;
+#emptyState > .hero-dismiss,
+#emptyState .hero-dismiss{
+  position:absolute;top:14px;right:14px;z-index:6;
+  /* beat #emptyState > * { position:relative } */
   width:32px;height:32px;border-radius:10px;
   display:flex;align-items:center;justify-content:center;
   background:rgba(255,255,255,.06);
@@ -2588,7 +2590,7 @@ img.gen-media{background:linear-gradient(110deg,rgba(255,255,255,.04) 30%,rgba(2
   color:var(--muted);cursor:pointer;
   transition:background .15s, color .15s, border-color .15s, transform .15s, box-shadow .18s;
 }
-.hero-dismiss:hover{
+#emptyState .hero-dismiss:hover{
   background:rgba(236,72,153,.18);
   border-color:rgba(236,72,153,.55);
   color:#fff;transform:rotate(90deg);
