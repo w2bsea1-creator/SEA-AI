@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-40";
+  const SEA_BUILD = "20261205-41";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1719,12 +1719,12 @@
   }
 
   /* ---------- Two-stage UI morph: Normal → Ghost → Ultra (v40) ---------- */
-  const MORPH_NAMES = ["Normal UI", "👻 Ghost Glass", "⚡ Ultra Glow"];
+  const MORPH_NAMES = ["Normal UI", "👻 Ghost Glass", "🌊 Deep Ocean"];
   function applyMorph(level, silent) {
     uiMorph = ((level % 3) + 3) % 3;
     const b = document.body;
     b.classList.toggle("theme-ghost", uiMorph >= 1);
-    b.classList.toggle("theme-ultra", uiMorph >= 2);
+    b.classList.toggle("theme-ocean", uiMorph >= 2);
     // floating energy orbs (ultra only)
     try {
       let orbs = document.getElementById("morphOrbs");
@@ -4568,7 +4568,7 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>', label: "Magic Prompt", hint: "AI upgrades your prompt", run: () => { magicPrompt(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 4-6"/></svg>', label: "Toggle live stats HUD", hint: "ms · tokens · speed", run: () => { setHud(!hudOn); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', label: "All functions — full directory", hint: "every tool in one place", run: () => { closeSidebar(); openModal($("#funcsModal")); } },
-      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>', label: "Transform UI (Ghost / Ultra)", hint: "morph theme + layout", run: () => { closeSidebar(); cycleMorph(); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>', label: "Transform UI (Ghost / Ocean)", hint: "morph theme + layout", run: () => { closeSidebar(); cycleMorph(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>', label: "Open SEA AI Studio (Knowledge / Personas / Data / Reminders / Chains)", hint: "", run: () => { closeSidebar(); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>', label: "Add document to Knowledge Base", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="kb"]'); if (t) t.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>', label: "Create custom persona", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="persona"]'); if (t) t.click(); } },
