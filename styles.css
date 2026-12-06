@@ -3640,12 +3640,12 @@ body.theme-ocean .morph-orb::after{
 }
 
 /* ---------- Stage backgrounds: ghost pic / deep-ocean pic (v42) ---------- */
-body.theme-ghost,
-body.theme-ghost.theme-ocean{
+body.theme-ghost:not(.theme-ocean){
   background-image:url("bg-ghost.jpg");
 }
-body.theme-ocean{
-  background-image:url("bg-ocean.jpg");
+body.theme-ocean,
+body.theme-ghost.theme-ocean{
+  background-image:url("bg-ocean.jpg") !important;
 }
 /* when ghost/ocean active, dim cosmos hard so stage pic shows */
 body.theme-ghost::after,
@@ -3653,11 +3653,12 @@ body.theme-ocean::after{
   content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
   background:rgba(2,6,16,.35);
 }
-/* ghost: cool blue veil over pic */
-body.theme-ghost::after{
+/* ghost: cool blue veil over pic (skip when ocean active) */
+body.theme-ghost:not(.theme-ocean)::after{
   background:linear-gradient(180deg, rgba(8,10,30,.45), rgba(20,10,40,.35));
 }
-/* ocean: teal veil */
-body.theme-ocean::after{
-  background:linear-gradient(180deg, rgba(2,18,31,.4), rgba(4,40,60,.3));
+/* ocean: teal veil wins over ghost */
+body.theme-ocean::after,
+body.theme-ghost.theme-ocean::after{
+  background:linear-gradient(180deg, rgba(2,18,31,.4), rgba(4,40,60,.3)) !important;
 }
