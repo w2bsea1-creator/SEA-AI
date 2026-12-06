@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-20";
+  const SEA_BUILD = "20261205-21";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -184,6 +184,7 @@
   /* ---------- Stats ---------- */
   function bumpStat(kind, words = 0) {
     const day = new Date().toISOString().slice(0, 10);
+    if (!stats.days) stats.days = {};
     stats.days[day] = (stats.days[day] || 0) + 1;
     stats.messages = (stats.messages || 0) + 1;
     stats.words = (stats.words || 0) + words;
@@ -474,20 +475,23 @@
       el.className = "hist-item" + (c.id === activeId ? " active" : "") + (c.pinned ? " pinned" : "");
       const folderTag = c.folder ? `<span class="fname">${escapeHtml(c.folder)}</span>` : "";
       el.innerHTML = `<span class="htxt">${folderTag}<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ${escapeHtml(c.title)}</span>
-        <button class="pin${c.pinned ? " on" : ""}" title="Pin" aria-label="Pin chat">${c.pinned ? "📌" : "📍"}</button>
-        <button class="gear" title="Chat settings" aria-label="Chat settings">⚙</button>
-        <button class="del" title="Delete" aria-label="Delete chat">✕</button>`;
-      el.querySelector(".pin").addEventListener("click", (e) => {
+        <button class="pin${c.pinned ? " on" : ""}" title="Pin" aria-label="Pin chat"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
+        <button class="gear" title="Chat settings" aria-label="Chat settings"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="del" title="Delete" aria-label="Delete chat"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>`;
+      const pinBtn = el.querySelector(".pin");
+      if (pinBtn) pinBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         c.pinned = !c.pinned;
         save(); renderHistory();
         toast(c.pinned ? "Pinned" : "Unpinned", "ok");
       });
-      el.querySelector(".gear").addEventListener("click", (e) => {
+      const gearBtn = el.querySelector(".gear");
+      if (gearBtn) gearBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         openChatSettings(c.id);
       });
-      el.querySelector(".del").addEventListener("click", (e) => {
+      const delBtn = el.querySelector(".del");
+      if (delBtn) delBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         chats = chats.filter((x) => x.id !== c.id);
         if (activeId === c.id) activeId = chats[0]?.id || null;
@@ -656,6 +660,9 @@
     const c = currentChat();
     const has = c && c.messages.length;
     emptyState.classList.toggle("hidden", !!has);
+    // hide stale follow-up suggestions when chat is empty / switched / cleared
+    const srow = document.getElementById("suggestRow");
+    if (srow && !has) srow.classList.add("hidden");
     if (!has) return;
     c.messages.forEach((m) => messagesEl.appendChild(msgNode(m)));
     scrollBottom();
@@ -1740,8 +1747,24 @@
               if (el.dataset.kind === "video" || url.startsWith("blob:")) {
                 const a = document.createElement("a");
                 a.href = url;
-                a.download = "sea-ai-" + el.dataset.kind + ".mp4";
+                // pick extension from actual blob type when possible
+                let ext = el.dataset.kind === "video" ? "webm" : "png";
+                try {
+                  const head = url.slice(0, 5);
+                  if (url.startsWith("blob:")) {
+                    const r0 = await fetch(url);
+                    const b0 = await r0.blob();
+                    if ((b0.type || "").includes("mp4")) ext = "mp4";
+                    else if ((b0.type || "").includes("webm")) ext = "webm";
+                    else if ((b0.type || "").includes("png")) ext = "png";
+                    else if ((b0.type || "").includes("jpeg") || (b0.type || "").includes("jpg")) ext = "jpg";
+                    else if ((b0.type || "").includes("webp")) ext = "webp";
+                    a.href = URL.createObjectURL(b0);
+                  } else if (/\.mp4($|\?)/i.test(url)) ext = "mp4";
+                } catch (_) {}
+                a.download = "sea-ai-" + el.dataset.kind + "." + ext;
                 document.body.appendChild(a); a.click(); a.remove();
+                if (a.href.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(a.href), 3000);
               } else {
                 const r = await fetch(url);
                 const b = await r.blob();
@@ -2448,15 +2471,17 @@
       const el = document.createElement("div");
       el.className = "prompt-item";
       el.innerHTML = `<span class="p-txt" title="${escapeHtml(p)}">${escapeHtml(p)}</span>
-        <button class="p-use">Use</button><button class="p-del" aria-label="Delete">✕</button>`;
-      el.querySelector(".p-use").addEventListener("click", () => {
+        <button class="p-use">Use</button><button class="p-del" aria-label="Delete"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>`;
+      const useBtn = el.querySelector(".p-use");
+      if (useBtn) useBtn.addEventListener("click", () => {
         input.value = p;
         autoGrow();
         closeModal(promptModal);
         input.focus();
         toast("Prompt inserted", "ok");
       });
-      el.querySelector(".p-del").addEventListener("click", () => {
+      const delP = el.querySelector(".p-del");
+      if (delP) delP.addEventListener("click", () => {
         const l = getPrompts(); l.splice(i, 1); setPrompts(l); renderPrompts();
       });
       promptList.appendChild(el);
@@ -2630,7 +2655,7 @@ POWERED BY SEA`;
     }
     if (memBox) {
       memBox.innerHTML = memory.length
-        ? memory.map((m) => `<div class="mem-item"><span>${escapeHtml(m.text)}</span><button data-mid="${m.id}" title="Forget">✕</button></div>`).join("")
+        ? memory.map((m) => `<div class="mem-item"><span>${escapeHtml(m.text)}</span><button data-mid="${m.id}" title="Forget"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>`).join("")
         : `<div class="mem-empty">Nothing remembered yet — say "remember that my name is …"</div>`;
       memBox.querySelectorAll("button[data-mid]").forEach((b) => {
         b.addEventListener("click", () => {
@@ -3096,6 +3121,9 @@ print("POWERED BY SEA")`,
     if (!reuseLastUser) {
       if (!text) return;
       if (!chats.length || !currentChat()) newChat(true);
+      // clear follow-up chips from previous reply
+      const srow0 = document.getElementById("suggestRow");
+      if (srow0) srow0.classList.add("hidden");
     }
     const c = currentChat();
     if (!c) return;
@@ -3522,7 +3550,7 @@ print("POWERED BY SEA")`,
           .map((m) => ({ r: m.role, c: String(m.display || m.content || "").slice(0, 3000) })),
       };
       const json = JSON.stringify(slim);
-      const b64 = btoa(unescape(encodeURIComponent(json)));
+      const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)));
       const url = location.origin + location.pathname + "#share=" + b64;
       if (url.length > 18000) { toast("Chat too large for a link — export instead", "err"); return; }
       navigator.clipboard.writeText(url).then(
@@ -3536,7 +3564,9 @@ print("POWERED BY SEA")`,
     if (!location.hash.startsWith("#share=")) return false;
     try {
       const b64 = location.hash.slice(7);
-      const json = decodeURIComponent(escape(atob(b64)));
+      const bin = atob(b64);
+      const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+      const json = new TextDecoder().decode(bytes);
       const data = JSON.parse(json);
       if (!data || !Array.isArray(data.m) || !data.m.length) return false;
       const c = {
@@ -4041,11 +4071,13 @@ print("POWERED BY SEA")`,
     });
   }
   load();
+  // restore folder filter BEFORE first paint so history renders with it applied
+  try { folderFilter = localStorage.getItem(LS_FOLDER) || ""; } catch (_) {}
   if (!chats.length) newChat(true);
   else activeId = chats[0].id;
   renderHistory();
   renderMessages();
-  try { folderFilter = localStorage.getItem(LS_FOLDER) || ""; } catch (_) {}
+  try { const fb = document.getElementById("folderBar"); if (fb) renderFolderBar(); } catch (_) {}
   // ChatGPT-style sidebar: restore collapse preference (desktop only)
   try {
     if (!isMobileNav() && localStorage.getItem("sea_ai_sb") === "0") {

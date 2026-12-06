@@ -23,6 +23,13 @@ const MIME = {
   ".txt": "text/plain; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
   ".webmanifest": "application/manifest+json",
+  ".webm": "video/webm",
+  ".mp4": "video/mp4",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".ttf": "font/ttf",
+  ".map": "application/json",
 };
 
 function readBody(req) {
@@ -47,7 +54,9 @@ function sendJson(res, code, obj) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
-  const pathname = decodeURIComponent(url.pathname);
+  let pathname;
+  try { pathname = decodeURIComponent(url.pathname); }
+  catch (_) { res.writeHead(400); res.end("Bad request"); return; }
 
   /* ---------- API: AI chat (SSE streaming proxy) ---------- */
   if (pathname === "/api/ask" && req.method === "POST") {
@@ -119,7 +128,10 @@ const server = http.createServer(async (req, res) => {
 
   /* ---------- static files ---------- */
   let filePath = path.normalize(path.join(ROOT, pathname === "/" ? "index.html" : pathname));
-  if (!filePath.startsWith(ROOT)) { res.writeHead(403); res.end("Forbidden"); return; }
+  // require exact ROOT or ROOT + separator (blocks sibling-dir traversal like /../SEA-AI-evil)
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
+    res.writeHead(403); res.end("Forbidden"); return;
+  }
   if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
     filePath = path.join(filePath, "index.html");
   }

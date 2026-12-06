@@ -154,7 +154,8 @@ body::after{
   border-color:color-mix(in srgb,var(--a1) 45%,transparent);
   color:var(--text);
 }
-.hist-item .htxt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-item .htxt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-item .pin,.hist-item .gear,.hist-item .del{flex:0 0 auto}
 .hist-item .del{
   opacity:0;border:none;background:transparent;color:var(--muted);
   cursor:pointer;font-size:15px;padding:2px 5px;border-radius:6px;transition:.15s;
@@ -272,6 +273,7 @@ body::after{
 .bubble pre code{background:none;border:none;padding:0;color:#dbe7ff;font-size:13.5px;line-height:1.6}
 .msg-actions{display:flex;gap:8px;opacity:0;transition:opacity .2s}
 .msg:hover .msg-actions,.msg-actions:focus-within{opacity:1}
+@media (hover:none){.msg-actions{opacity:1}}
 .mini-btn{
   border:1px solid var(--border);background:var(--panel);color:var(--muted);
   font-size:12px;padding:5px 11px;border-radius:9px;cursor:pointer;transition:.15s;
@@ -1591,6 +1593,12 @@ img.gen-media{background:linear-gradient(110deg,rgba(255,255,255,.04) 30%,rgba(2
 .hist-item{position:relative}
 .hist-item .pin,.hist-item .gear{opacity:0;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 5px;border-radius:6px;transition:.15s}
 .hist-item:hover .pin,.hist-item:hover .gear,.hist-item .pin.on{opacity:1}
+/* touch devices: no hover — keep action buttons visible */
+@media (hover:none){
+  .hist-item .pin,.hist-item .gear,.hist-item .del{opacity:1}
+  .msg-actions{opacity:1}
+  .msg .msg-actions{opacity:1}
+}
 .hist-item .pin.on{color:#fbbf24;opacity:1}
 .hist-item .pin:hover,.hist-item .gear:hover{color:#fff;background:rgba(255,255,255,.1)}
 .hist-item.pinned{border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.07)}
