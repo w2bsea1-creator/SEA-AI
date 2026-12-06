@@ -19,7 +19,7 @@ html,body{height:100%}
 body{
   font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
-  background:var(--bg);
+  background:var(--bg) url("bg-cosmos.jpg") center center / cover no-repeat fixed;
   color:var(--text);
   overflow:hidden;
   position:relative;
@@ -28,13 +28,14 @@ body{
 body::before{
   content:"";position:fixed;inset:-30%;z-index:-2;
   background:
-    radial-gradient(42% 42% at 18% 22%, color-mix(in srgb, var(--a1) 48%, transparent), transparent 70%),
-    radial-gradient(38% 38% at 82% 18%, rgba(168,85,247,.44), transparent 70%),
-    radial-gradient(45% 45% at 75% 82%, rgba(236,72,153,.40), transparent 70%),
-    radial-gradient(40% 40% at 20% 85%, rgba(16,185,129,.30), transparent 70%),
-    radial-gradient(50% 50% at 50% 50%, rgba(59,130,246,.26), transparent 75%);
+    radial-gradient(42% 42% at 18% 22%, color-mix(in srgb, var(--a1) 40%, transparent), transparent 70%),
+    radial-gradient(38% 38% at 82% 18%, rgba(168,85,247,.36), transparent 70%),
+    radial-gradient(45% 45% at 75% 82%, rgba(236,72,153,.32), transparent 70%),
+    radial-gradient(40% 40% at 20% 85%, rgba(16,185,129,.24), transparent 70%),
+    radial-gradient(50% 50% at 50% 50%, rgba(59,130,246,.20), transparent 75%);
   animation:aurora 22s ease-in-out infinite alternate;
-  filter:saturate(1.35) brightness(1.08);
+  filter:saturate(1.4) brightness(1.1);
+  mix-blend-mode:screen;
 }
 @keyframes aurora{
   0%{transform:rotate(0deg) scale(1)}
@@ -44,10 +45,12 @@ body::before{
 /* subtle grid overlay */
 body::after{
   content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),
-                   linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
-  background-size:44px 44px;
-  mask-image:radial-gradient(ellipse at center, black 30%, transparent 85%);
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 45%, rgba(5,6,15,.62) 0%, rgba(5,6,15,.38) 55%, rgba(5,6,15,.18) 100%),
+    linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+  background-size:100% 100%, 44px 44px, 44px 44px;
+  mask-image:radial-gradient(ellipse at center, black 30%, transparent 92%);
 }
 
 /* ================= SPLASH ================= */
@@ -2374,4 +2377,202 @@ img.gen-media{background:linear-gradient(110deg,rgba(255,255,255,.04) 30%,rgba(2
 }
 @media (max-width:360px){
   .tools-toggle{padding:10px 12px;font-size:13px}
+}
+
+
+/* ================= REFERENCE GLOW PACK — neon + crown hero ================= */
+
+/* --- Neon border glow on major frames (cyan↔magenta) --- */
+#topbar{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 35%,transparent),
+    0 0 18px color-mix(in srgb,var(--a1) 28%,transparent),
+    0 0 40px rgba(168,85,247,18%),
+    0 8px 32px rgba(0,0,0,.35);
+}
+#sidebar{
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb,var(--a1) 22%,transparent),
+    4px 0 28px color-mix(in srgb,var(--a1) 14%,transparent);
+}
+#composer{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 45%,transparent),
+    0 0 24px color-mix(in srgb,var(--a1) 32%,transparent),
+    0 0 48px rgba(168,85,247,22%),
+    0 12px 40px rgba(0,0,0,.4);
+}
+#composer:focus-within{
+  box-shadow:
+    0 0 0 2px color-mix(in srgb,var(--a1) 70%,transparent),
+    0 0 32px color-mix(in srgb,var(--a1) 48%,transparent),
+    0 0 64px rgba(168,85,247,30%),
+    0 0 24px rgba(236,72,153,18%),
+    0 12px 40px rgba(0,0,0,.4);
+}
+
+/* clusters + tools trigger neon outline */
+.tb-cluster{
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.06),
+    0 0 12px color-mix(in srgb,var(--a1) 16%,transparent);
+}
+.tools-toggle{
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.07),
+    0 0 16px color-mix(in srgb,var(--a1) 22%,transparent);
+}
+.tools-toggle:hover,
+.tools-toggle[aria-expanded="true"]{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 60%,transparent),
+    0 0 26px color-mix(in srgb,var(--a1) 40%,transparent),
+    0 0 48px rgba(168,85,247,22%);
+}
+
+/* model pill + send button neon */
+.model-pill{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 45%,transparent),
+    0 0 18px color-mix(in srgb,var(--a1) 30%,transparent);
+}
+#sendBtn{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 50%,transparent),
+    0 0 22px color-mix(in srgb,var(--a1) 55%,transparent),
+    0 0 44px rgba(168,85,247,35%);
+}
+
+/* empty-state glass card gets neon frame */
+#emptyState{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 30%,transparent),
+    0 0 32px color-mix(in srgb,var(--a1) 18%,transparent),
+    0 0 64px rgba(168,85,247,14%),
+    0 24px 64px rgba(0,0,0,.4),
+    inset 0 1px 0 rgba(255,255,255,.08);
+}
+
+/* chips neon on hover */
+.chips .chip:hover{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 55%,transparent),
+    0 0 22px color-mix(in srgb,var(--a1) 35%,transparent),
+    0 8px 24px rgba(0,0,0,.3);
+}
+.chips .chip.imagine:hover{
+  box-shadow:
+    0 0 0 1px rgba(168,85,247,.7),
+    0 0 26px rgba(168,85,247,.4),
+    0 0 40px rgba(236,72,153,.22);
+}
+
+/* --- Hero crown + chrome title --- */
+.hero-crown{
+  display:flex;justify-content:center;
+  margin-bottom:-6px;
+  filter:drop-shadow(0 0 14px rgba(251,191,36,.75)) drop-shadow(0 0 32px rgba(251,191,36,.4));
+  animation:crownFloat 3.6s ease-in-out infinite;
+}
+@keyframes crownFloat{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-7px)}
+}
+.hero-title.chrome{
+  background:linear-gradient(180deg,
+    #ffffff 0%,
+    #e0f2fe 18%,
+    #a5f3fc 34%,
+    #67e8f9 48%,
+    #f0abfc 62%,
+    #e879f9 76%,
+    #ffffff 100%);
+  -webkit-background-clip:text;background-clip:text;
+  color:transparent;
+  -webkit-text-fill-color:transparent;
+  filter:
+    drop-shadow(0 0 12px rgba(34,211,238,.65))
+    drop-shadow(0 0 30px rgba(168,85,247,.5))
+    drop-shadow(0 2px 4px rgba(0,0,0,.6));
+  letter-spacing:5px;
+  text-transform:uppercase;
+}
+/* metallic edge line under chrome text */
+.hero-title.chrome::after{
+  content:"";position:absolute;left:10%;right:10%;bottom:-6px;height:2px;
+  background:linear-gradient(90deg,transparent,var(--a1),#e879f9,transparent);
+  box-shadow:0 0 12px var(--a1);
+}
+.hero-title{position:relative}
+
+/* hero logo stronger neon */
+.hero-logo svg{
+  filter:drop-shadow(0 0 18px rgba(34,211,238,.7)) drop-shadow(0 0 40px rgba(168,85,247,.45));
+}
+
+/* hero-sub readable glow */
+.hero-sub{
+  color:#dbe7ff;
+  text-shadow:0 1px 8px rgba(0,0,0,.8);
+  font-weight:500;
+}
+
+/* sidebar brand + new chat neon */
+.brand-name em{
+  filter:drop-shadow(0 0 10px color-mix(in srgb,var(--a1) 60%,transparent));
+}
+.new-chat{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 40%,transparent),
+    0 0 20px color-mix(in srgb,var(--a1) 28%,transparent);
+}
+.new-chat:hover{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 70%,transparent),
+    0 0 32px color-mix(in srgb,var(--a1) 45%,transparent),
+    0 0 56px rgba(168,85,247,25%);
+}
+
+/* history active neon */
+.hist-item.active{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 50%,transparent),
+    0 0 18px color-mix(in srgb,var(--a1) 28%,transparent);
+}
+
+/* topbar icon buttons subtle neon on hover (already in cluster) */
+.tb-cluster .icon-btn:hover{
+  box-shadow:0 0 14px color-mix(in srgb,var(--a1) 40%,transparent);
+}
+
+/* style bar chips */
+.style-chip.active{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 55%,transparent),
+    0 0 16px color-mix(in srgb,var(--a1) 40%,transparent);
+}
+
+/* powered footer neon text */
+.powered-side{
+  filter:drop-shadow(0 0 12px color-mix(in srgb,var(--a1) 55%,transparent)) drop-shadow(0 0 28px rgba(168,85,247,.4));
+}
+
+/* tools menu neon frame */
+.tools-menu{
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,var(--a1) 30%,transparent),
+    0 0 28px color-mix(in srgb,var(--a1) 18%,transparent),
+    0 24px 60px rgba(0,0,0,.55);
+}
+
+/* ensure readability: messages stay crisp over cosmos */
+#messages .msg .bubble,
+.hist-item{
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
+
+@media (max-width:520px){
+  .hero-title.chrome{letter-spacing:2.5px}
+  .hero-crown svg{width:56px;height:32px}
 }

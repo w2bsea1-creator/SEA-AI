@@ -1,5 +1,5 @@
 /* SEA AI — Service Worker (offline shell + cache-first static assets) */
-  const CACHE = "sea-ai-v25";
+  const CACHE = "sea-ai-v26";
   const ASSETS = [
     "./",
     "./index.html",
@@ -11,6 +11,7 @@
     "./google9a42fe65a4794427.html",
     "./icons/icon-192.png",
     "./icons/icon-512.png",
+    "./bg-cosmos.jpg",
   ];
 
 self.addEventListener("install", (e) => {
