@@ -1,5 +1,5 @@
 /* SEA AI — Service Worker (offline shell + cache-first static assets) */
-  const CACHE = "sea-ai-v30";
+  const CACHE = "sea-ai-v31";
   const ASSETS = [
     "./",
     "./index.html",

@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-30";
+  const SEA_BUILD = "20261205-31";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1211,6 +1211,31 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && menu.classList.contains("open")) { close(); tog.focus(); }
     });
+  })();
+
+  /* ---------- Style bar toggle (composer button next to mic) ---------- */
+  (function bindStyleToggle() {
+    const btn = document.getElementById("styleToggleBtn");
+    const bar = document.getElementById("styleBar");
+    if (!btn || !bar) return;
+    const setOpen = (open) => {
+      bar.classList.toggle("hidden", !open);
+      bar.setAttribute("aria-hidden", open ? "false" : "true");
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.classList.toggle("active-tts", open);
+    };
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setOpen(bar.classList.contains("hidden"));
+    });
+    // close when a style chip is chosen (keep UI tight)
+    bar.addEventListener("click", (e) => {
+      if (e.target.closest(".style-chip")) setOpen(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !bar.classList.contains("hidden")) setOpen(false);
+    });
+    setOpen(false);
   })();
 
   /* ---------- Welcome hero dismiss / restore ---------- */

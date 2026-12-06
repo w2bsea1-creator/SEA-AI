@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261205-30" />
+  <link rel="stylesheet" href="styles.css?v=20261205-31" />
 </head>
 <body>
 
@@ -332,7 +332,7 @@
       </div>
 
       <!-- Composer -->
-      <div id="styleBar" class="style-bar" aria-label="Image style">
+      <div id="styleBar" class="style-bar hidden" aria-label="Image style" aria-hidden="true">
       <span class="style-label">Style</span>
       <button class="style-chip active" data-style="auto">Auto</button>
       <button class="style-chip" data-style="photo">Photo</button>
@@ -359,6 +359,9 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
           </button>
           <textarea id="input" rows="1" placeholder="Ask anything… or describe an image / video to generate" autocomplete="off"></textarea>
+          <button id="styleToggleBtn" class="composer-btn style-toggle" aria-label="Image styles" title="Image styles" aria-expanded="false" aria-controls="styleBar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2a10 10 0 0 0 0 20c.8 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.7-4.5-8-9-8z"/></svg>
+          </button>
           <button id="micBtn" class="composer-btn mic" aria-label="Voice input" title="Speak your question">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
           </button>
@@ -703,7 +706,7 @@ console.log("POWERED BY SEA");</textarea>
   <script>
 /* Auto-reload once when app.js build changes (kills stale SW/HTTP cache) */
 (function () {
-  var BUILD = "20261205-30";
+  var BUILD = "20261205-31";
   try {
     var prev = localStorage.getItem("sea_build");
     if (prev && prev !== BUILD) {
@@ -715,7 +718,7 @@ console.log("POWERED BY SEA");</textarea>
   } catch (e) {}
 })();
 </script>
-<script src="app.js?v=20261205-30"></script>
+<script src="app.js?v=20261205-31"></script>
   <script>
     // PWA: register service worker
     if ("serviceWorker" in navigator) {
