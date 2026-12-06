@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261205-24" />
+  <link rel="stylesheet" href="styles.css?v=20261205-25" />
 </head>
 <body>
 
@@ -115,20 +115,25 @@
       <div id="historyList" class="history-list"></div>
 
       <div class="side-foot">
-        <div class="side-label">Library</div>
-        <div class="side-tools">
-          <button class="side-tool" id="galleryBtn" title="Media gallery"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>Gallery</span></button>
-          <button class="side-tool" id="dashBtn" title="Usage dashboard"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg><span>Dashboard</span></button>
-          <button class="side-tool" id="promptsBtn" title="Prompt library"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Prompts</span></button>
-          <button class="side-tool" id="cmdkBtn" title="Command palette (Ctrl+K)"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg><span>Commands</span></button>
-          <button class="side-tool" id="codeBtn" title="Code canvas"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg><span>Code</span></button>
-          <button class="side-tool dl-tool" id="dlBtn" title="Download SEA AI app"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Download</span></button>
-        </div>
-        <div class="side-label">AI Workspace</div>
-        <div class="side-tools">
-          <button class="side-tool" id="memoryBtn" title="Memory — what SEA AI remembers about you"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 0 0-3 3v1a3 3 0 0 0-3 3c0 1.5 1 2.5 2 3v1a3 3 0 0 0 3 3h0a3 3 0 0 0 3-3v-1c1-.5 2-1.5 2-3a3 3 0 0 0-3-3V8a3 3 0 0 0-3-3z"/><path d="M12 5a3 3 0 0 1 3 3v1a3 3 0 0 1 3 3c0 1.5-1 2.5-2 3"/></svg><span>Memory</span></button>
-          <button class="side-tool" id="projectsBtn" title="Manage projects"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Projects</span></button>
-          <button class="side-tool" id="studioBtn" title="Studio — Knowledge, Personas, Data, Reminders, Chains"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg><span>Studio</span></button>
+        <div class="tools-wrap">
+          <button id="toolsToggle" class="tools-toggle" aria-expanded="false" aria-controls="toolsMenu" title="All tools">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span>Tools</span>
+            <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+          </button>
+          <div id="toolsMenu" class="tools-menu" role="menu" aria-label="Tools">
+            <div class="tools-grid">
+                      <button class="side-tool tool-item" id="galleryBtn" title="Media gallery"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>Gallery</span></button>
+                      <button class="side-tool tool-item" id="dashBtn" title="Usage dashboard"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg><span>Dashboard</span></button>
+                      <button class="side-tool tool-item" id="promptsBtn" title="Prompt library"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Prompts</span></button>
+                      <button class="side-tool tool-item" id="cmdkBtn" title="Command palette (Ctrl+K)"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg><span>Commands</span></button>
+                      <button class="side-tool tool-item" id="codeBtn" title="Code canvas"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg><span>Code</span></button>
+                      <button class="side-tool tool-item dl-tool" id="dlBtn" title="Download SEA AI app"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Download</span></button>
+                      <button class="side-tool tool-item" id="memoryBtn" title="Memory — what SEA AI remembers about you"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 0 0-3 3v1a3 3 0 0 0-3 3c0 1.5 1 2.5 2 3v1a3 3 0 0 0 3 3h0a3 3 0 0 0 3-3v-1c1-.5 2-1.5 2-3a3 3 0 0 0-3-3V8a3 3 0 0 0-3-3z"/><path d="M12 5a3 3 0 0 1 3 3v1a3 3 0 0 1 3 3c0 1.5-1 2.5-2 3"/></svg><span>Memory</span></button>
+                      <button class="side-tool tool-item" id="projectsBtn" title="Manage projects"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Projects</span></button>
+                      <button class="side-tool tool-item" id="studioBtn" title="Studio — Knowledge, Personas, Data, Reminders, Chains"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg><span>Studio</span></button>
+            </div>
+          </div>
         </div>
         <div class="swatches" title="Theme color">
           <button class="swatch" data-a1="#22d3ee" data-a2="#06b6d4" style="--c:#22d3ee" aria-label="Cyan theme"></button>
@@ -649,7 +654,7 @@ console.log("POWERED BY SEA");</textarea>
   <script>
 /* Auto-reload once when app.js build changes (kills stale SW/HTTP cache) */
 (function () {
-  var BUILD = "20261205-24";
+  var BUILD = "20261205-25";
   try {
     var prev = localStorage.getItem("sea_build");
     if (prev && prev !== BUILD) {
@@ -661,7 +666,7 @@ console.log("POWERED BY SEA");</textarea>
   } catch (e) {}
 })();
 </script>
-<script src="app.js?v=20261205-24"></script>
+<script src="app.js?v=20261205-25"></script>
   <script>
     // PWA: register service worker
     if ("serviceWorker" in navigator) {

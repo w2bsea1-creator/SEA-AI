@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-24";
+  const SEA_BUILD = "20261205-25";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1163,6 +1163,30 @@
   }
 
   /* ================= MEGA PACK 6: SEA AI STUDIO ================= */
+
+  /* ---------- Sidebar Tools menu (clean ChatGPT-style) ---------- */
+  (function bindToolsMenu() {
+    const tog = document.getElementById("toolsToggle");
+    const menu = document.getElementById("toolsMenu");
+    if (!tog || !menu) return;
+    const close = () => { menu.classList.remove("open"); tog.setAttribute("aria-expanded", "false"); };
+    const open = () => { menu.classList.add("open"); tog.setAttribute("aria-expanded", "true"); };
+    tog.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (menu.classList.contains("open")) close(); else open();
+    });
+    menu.addEventListener("click", (e) => {
+      const item = e.target.closest(".side-tool");
+      if (item) close();
+    });
+    document.addEventListener("click", (e) => {
+      if (!menu.classList.contains("open")) return;
+      if (!e.target.closest(".tools-wrap")) close();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && menu.classList.contains("open")) { close(); tog.focus(); }
+    });
+  })();
 
   /* ---------- Knowledge Base ---------- */
   async function extractKbText(file) {
