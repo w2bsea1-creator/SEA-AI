@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-38";
+  const SEA_BUILD = "20261205-39";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -131,7 +131,7 @@
     "You can answer ANY kind of question — general knowledge, science, coding, math, writing, " +
     "career advice, life advice, translations, creative tasks and more. " +
     "Be warm, human-like and conversational. Use clear formatting (markdown) for long answers. " +
-    "SPEED RULE: answer as fast as possible — keep replies concise (usually under 180 words) so you finish within 5 seconds, unless the user explicitly asks for a long or detailed answer. " +
+    "Answer naturally at whatever length the question needs — there is NO time limit, take all the time required for a complete, high-quality answer. " +
     "When asked who you are, say you are SEA AI, made by SEA. " +
     "Sign off naturally only when it fits; never mention other AI models.";
   /* ---------- SECRET: "who is sea" / "sea kon hay" → instant intro (no API) ---------- */
@@ -160,10 +160,10 @@
     // identity
     if (/\b(who are you|who r u|what is your name|what's your name|tum kon ho|ap kaun ho|who am i talking to)\b/.test(t)) return SEA_INTRO_EN;
     if (/\bwhat can you do|what do you do|your features|tum kya kar sakte ho|help me start|what should i ask\b/.test(t)) {
-      return "🌊 I'm **SEA AI** — here's what I can do right now:\n\n- **Chat** on any topic (fast, 5s answers)\n- **Image & video** generation from text\n- **Agent Mode** — plan → search → answer\n- **URL Chat** — paste a link, I read it\n- **Deep Research** with cited sources\n- **Voice call, TTS, memories, reminders**\n\nType anything, or press **Ctrl+K** for the full command palette. (Full replies resume after the ~" + Math.max(1, Math.ceil((rlUntil - Date.now()) / 1000)) + "s free-tier cooldown.)";
+      return "🌊 I'm **SEA AI** — here's what I can do right now:\n\n- **Chat** on any topic (complete answers, no time limit)\n- **Image & video** generation from text\n- **Agent Mode** — plan → search → answer\n- **URL Chat** — paste a link, I read it\n- **Deep Research** with cited sources\n- **Voice call, TTS, memories, reminders**\n\nType anything, or press **Ctrl+K** for the full command palette.";
     }
     if (/^(hi|hello|hey|salam|assalam|yo|hlo|heyy)\b/.test(t)) {
-      return "Hey! 👋 I'm **SEA AI** 🌊 — quick replies work even during cooldown.\n\nAsk me anything; full-speed answers resume in **~" + Math.max(1, Math.ceil((rlUntil - Date.now()) / 1000)) + "s**.";
+      return "Hey! 👋 I'm **SEA AI** 🌊 — ask me anything. I take whatever time is needed to give you a complete answer.";
     }
     return null;
   }
@@ -4707,14 +4707,14 @@ print("POWERED BY SEA")`,
   // → wait 10s and retry once before giving up on this endpoint.
   async function fetchWithRetry(url, opts, onWait) {
     let res = await fetch(url, opts);
-    // v38: 402 FREE_LIMIT (1 reply / 45s) — never blind-wait; caller handles instantly
+    // v38: 402 FREE_LIMIT (1 reply / 45s) — handled by askAI (patient wait + retry)
     if (res.status === 402) return res;
     if (res.status === 503 || res.status === 429) {
       try { res.body && res.body.cancel(); } catch (_) {}
       if (onWait) { try { onWait(); } catch (_) {} }
-      // short abort-aware wait (2s) — stays inside the 5s soft / 12s hard budget
+      // patient abort-aware wait — no answer deadline anymore
       await new Promise((resolve, reject) => {
-        const t = setTimeout(resolve, 2000);
+        const t = setTimeout(resolve, 10000);
         if (opts.signal) {
           if (opts.signal.aborted) {
             clearTimeout(t);
@@ -4736,31 +4736,8 @@ print("POWERED BY SEA")`,
   }
 
   async function askAI(history, webSources, opts) {
-    // v38: free-tier cooldown active → instant local answer, zero network wait
-    if (Date.now() < rlUntil) {
-      const lastU = (() => {
-        try {
-          const m = [...(history || [])].reverse().find((x) => x.role === "user");
-          return (m && m.content) || "";
-        } catch (_) { return ""; }
-      })();
-      const local = matchLocalQuick(lastU);
-      if (local) return local;
-      return cooldownMsg();
-    }
     abortCtrl = new AbortController();
-    // ===== v37: soft 5s (partial paint) + background complete + ultra retry (hard 12s) =====
-    const SOFT_MS = 5000;
-    const HARD_MS = 12000;
-    const askT0 = Date.now();
-    let softFired = false;
-    let hardFired = false;
-    let partialShown = false;
-    const hardTimer = setTimeout(() => {
-      hardFired = true;
-      try { abortCtrl.abort(); } catch (_) {}
-    }, HARD_MS);
-    const _sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    // ===== v39: NO answer deadline — wait as long as needed; free-tier windows auto-retry =====
     // MEGA PACK 6: custom persona support
     let sys;
     const pv = personaSelect ? personaSelect.value : "sea";
@@ -4823,224 +4800,147 @@ print("POWERED BY SEA")`,
       referrer: "sea-ai-app",
     };
 
-    // Endpoints: proxy first — unless its IP is cooling (v38), then direct user IP first
+    // Endpoints: proxy first — unless its IP is cooling, then direct first
     const endpoints = Date.now() < rlProxyUntil
       ? ["https://text.pollinations.ai/openai", "/api/ask"]
       : ["/api/ask", "https://text.pollinations.ai/openai"];
     let lastErr = null;
     let sawFreeLimit = false;
-    // Live buffer: paints at soft 5s, keeps updating in background until complete
+    let freeLimitWaits = 0;
+    // Buffered answer: full reply appears at once (no partial stream), NO time cap
     let full = "";
     let think = "";
-    const paint = () => {
-      if (partialShown && full) { try { yieldCb(full, ""); } catch (_) {} }
+
+    const waitCooldown = async () => {
+      let ms = rlUntil - Date.now();
+      if (ms <= 0) ms = 1500;
+      ms = Math.min(ms, 50000);
+      const secs = Math.ceil(ms / 1000);
+      try { yieldCb("", "⏳ Free tier cooldown — retrying automatically in " + secs + "s…"); } catch (_) {}
+      await new Promise((resolve, reject) => {
+        const t = setTimeout(resolve, ms);
+        const onAbort = () => {
+          clearTimeout(t);
+          const e = new Error("Aborted"); e.name = "AbortError"; reject(e);
+        };
+        if (abortCtrl.signal.aborted) { onAbort(); return; }
+        abortCtrl.signal.addEventListener("abort", onAbort, { once: true });
+      });
     };
 
-    // Ultra-fast retry: nothing arrived by 5s → strict <20 words, usually 1–2s
-    const ultraFastRetry = async () => {
-      const ultraMsgs = msgs.map((m) => ({ ...m }));
-      if (ultraMsgs[0] && ultraMsgs[0].role === "system") {
-        ultraMsgs[0] = {
-          role: "system",
-          content: String(ultraMsgs[0].content) +
-            "\n\nULTRA SPEED MODE (critical): Reply in UNDER 20 WORDS total. One or two short plain sentences. No markdown, no lists, no greeting.",
-        };
+    const handle402 = async (res, endpoint) => {
+      sawFreeLimit = true;
+      try {
+        const txt = await res.text();
+        setRlFromText(txt);
+        if (endpoint === "/api/ask") rlProxyUntil = Date.now() + rlSecs * 1000;
+      } catch (_) {
+        if (!rlUntil || Date.now() >= rlUntil) { rlSecs = 45; rlUntil = Date.now() + 45000; }
       }
-      const ultraBody = { ...body, messages: ultraMsgs, stream: false };
-      for (const ep of endpoints) {
-        if (hardFired) break;
+      lastErr = new Error("free limit");
+    };
+
+    // Patient loop: no artificial deadline — wait out free-tier windows and retry
+    for (let round = 0; round < 3; round++) {
+      let waited = false;
+      for (const endpoint of endpoints) {
+        // ---- streaming attempt ----
         try {
-          const res = await fetch(ep, {
+          const res = await fetchWithRetry(endpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(ultraBody),
+            body: JSON.stringify(body),
             signal: abortCtrl.signal,
-          });
+          }, () => { try { yieldCb("", "⏳ Rate limited — retrying…"); } catch (_) {} });
+
           if (res.status === 402) {
-            // cooldown already set by main path — don't retry other eps
-            return null;
+            await handle402(res, endpoint);
+            if (freeLimitWaits < 2) {
+              freeLimitWaits++;
+              await waitCooldown(); // wait out the window — then full round retries
+              waited = true;
+              break;
+            }
+            continue; // last resort: try other endpoint, then fall through
           }
-          if (!res.ok) continue;
-          const j = await res.json();
-          const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
-          if (txt && txt.trim()) {
-            full = txt.trim();
-            partialShown = true;
-            return full;
+
+          if (res.ok && res.body) {
+            const reader = res.body.getReader();
+            const dec = new TextDecoder();
+            let buf = "";
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              buf += dec.decode(value, { stream: true });
+              const parts = buf.split("\n");
+              buf = parts.pop();
+              for (const line of parts) {
+                const l = line.trim();
+                if (!l.startsWith("data:")) continue;
+                const data = l.slice(5).trim();
+                if (data === "[DONE]") continue;
+                try {
+                  const j = JSON.parse(data);
+                  const dj = (j.choices && j.choices[0] && j.choices[0].delta) || {};
+                  const delta =
+                    dj.content ??
+                    (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) ??
+                    "";
+                  if (dj.reasoning) think += dj.reasoning;
+                  if (delta) full += delta;
+                  if (!full && think) { try { yieldCb("", think); } catch (_) {} }
+                } catch (_) {}
+              }
+            }
+            if (full) return full;
+          } else if (res.status === 404) {
+            lastErr = new Error("proxy missing (404)");
+            continue;
+          } else if (!res.ok) {
+            lastErr = new Error("AI request failed (" + res.status + ")");
+            continue;
           }
         } catch (e) {
-          if (e.name === "AbortError") break;
-        }
-      }
-      return null;
-    };
-
-    try {
-    for (const endpoint of endpoints) {
-      if (hardFired) break;
-      // ---- streaming attempt ----
-      try {
-        const res = await fetchWithRetry(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal: abortCtrl.signal,
-        }, () => { try { yieldCb("", "⏳ Rate limited — retrying…"); } catch (_) {} });
-        if (res.ok && res.body) {
-          const reader = res.body.getReader();
-          const dec = new TextDecoder();
-          let buf = "";
-          let pendingRead = null;
-          while (true) {
-            if (hardFired) break;
-            if (!pendingRead) pendingRead = reader.read();
-            const elapsed = Date.now() - askT0;
-            let result;
-            if (!softFired && elapsed < SOFT_MS) {
-              // race: next chunk vs soft 5s deadline
-              result = await Promise.race([
-                pendingRead,
-                _sleep(SOFT_MS - elapsed).then(() => ({ __soft: true })),
-              ]);
-            } else {
-              result = await pendingRead;
-            }
-
-            if (result && result.__soft) {
-              softFired = true;
-              if (full) {
-                // SOFT HIT with content → show partial NOW, keep streaming in background
-                partialShown = true;
-                try { yieldCb(full, ""); } catch (_) {}
-              } else {
-                // SOFT HIT with nothing → abort original, ultra-fast retry
-                try { reader.cancel(); } catch (_) {}
-                try { abortCtrl.abort(); } catch (_) {}
-                abortCtrl = new AbortController(); // fresh controller for retry
-                const ultra = await ultraFastRetry();
-                if (ultra) return ultra;
-                if (Date.now() < rlUntil || sawFreeLimit) {
-                  const lastU = (() => {
-                    try {
-                      const m = [...(history || [])].reverse().find((x) => x.role === "user");
-                      return (m && m.content) || "";
-                    } catch (_) { return ""; }
-                  })();
-                  const local = matchLocalQuick(lastU);
-                  if (local) return local;
-                  return cooldownMsg();
-                }
-                return "⏱️ SEA AI is taking longer than usual — please try again.";
-              }
-              continue; // pendingRead stays valid; next loop awaits it directly
-            }
-
-            pendingRead = null;
-            if (result.done) break;
-            buf += dec.decode(result.value, { stream: true });
-            const parts = buf.split("\n");
-            buf = parts.pop();
-            for (const line of parts) {
-              const l = line.trim();
-              if (!l.startsWith("data:")) continue;
-              const data = l.slice(5).trim();
-              if (data === "[DONE]") continue;
-              try {
-                const j = JSON.parse(data);
-                const dj = (j.choices && j.choices[0] && j.choices[0].delta) || {};
-                const delta =
-                  dj.content ??
-                  (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) ??
-                  "";
-                if (dj.reasoning) think += dj.reasoning;
-                if (delta) full += delta;
-                if (partialShown) paint(); // background completion updates live
-                else if (!full && think) { try { yieldCb("", think); } catch (_) {} }
-              } catch (_) {}
-            }
-          }
-          // stream ended
-          if (full) return full;
-          // stream ended with nothing → ultra-fast retry once
-          if (!partialShown && !full && !hardFired) {
-            abortCtrl = new AbortController();
-            const ultra = await ultraFastRetry();
-            if (ultra) return ultra;
-          }
-        } else if (res.status === 402) {
-          // FREE_LIMIT: parse cooldown, prefer other IP, instant local fallback
-          sawFreeLimit = true;
-          try {
-            const txt = await res.text();
-            setRlFromText(txt);
-            if (endpoint === "/api/ask") rlProxyUntil = Date.now() + rlSecs * 1000;
-          } catch (_) { rlSecs = 45; rlUntil = Date.now() + 45000; }
-          lastErr = new Error("free limit");
-          continue; // try other endpoint (different IP) — if none works, fall through below
-        } else if (res.status === 404) {
-          lastErr = new Error("proxy missing (404)");
-          continue;
-        } else if (!res.ok) {
-          lastErr = new Error("AI request failed (" + res.status + ")");
+          if (e.name === "AbortError") throw e; // user stop only
+          lastErr = e;
           continue;
         }
-      } catch (e) {
-        if (e.name === "AbortError") {
-          if (full) return full; // hard cutoff — return whatever we have (partial ok)
-          if (!hardFired) {
-            abortCtrl = new AbortController();
-            const ultra = await ultraFastRetry();
-            if (ultra) return ultra;
-          }
-          if (hardFired) return full || "⏱️ SEA AI is taking longer than usual — please try again.";
-          throw e;
-        }
-        lastErr = e;
-        continue;
-      }
 
-      if (hardFired) break;
-
-      // ---- non-streaming fallback for this endpoint ----
-      try {
-        const res2 = await fetchWithRetry(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...body, stream: false }),
-          signal: abortCtrl.signal,
-        }, () => { try { yieldCb("", "⏳ Rate limited — retrying…"); } catch (_) {} });
-        if (res2.ok) {
-          const j = await res2.json();
-          const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
-          if (txt) { full = txt; return txt; }
-        } else if (res2.status === 402) {
-          sawFreeLimit = true;
-          try {
-            const txt = await res2.text();
-            setRlFromText(txt);
-            if (endpoint === "/api/ask") rlProxyUntil = Date.now() + rlSecs * 1000;
-          } catch (_) { rlSecs = 45; rlUntil = Date.now() + 45000; }
-          lastErr = new Error("free limit");
-        } else {
-          lastErr = new Error("AI request failed (" + res2.status + ")");
-        }
-      } catch (e) {
-        if (e.name === "AbortError") {
-          if (full) return full;
-          if (!hardFired) {
-            abortCtrl = new AbortController();
-            const ultra = await ultraFastRetry();
-            if (ultra) return ultra;
+        // ---- non-streaming fallback ----
+        try {
+          const res2 = await fetchWithRetry(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...body, stream: false }),
+            signal: abortCtrl.signal,
+          }, () => { try { yieldCb("", "⏳ Rate limited — retrying…"); } catch (_) {} });
+          if (res2.status === 402) {
+            await handle402(res2, endpoint);
+            if (freeLimitWaits < 2) {
+              freeLimitWaits++;
+              await waitCooldown();
+              waited = true;
+              break;
+            }
+            continue;
           }
-          return "⏱️ SEA AI is taking longer than usual — please try again.";
+          if (res2.ok) {
+            const j = await res2.json();
+            const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+            if (txt) { full = txt; return txt; }
+          } else {
+            lastErr = new Error("AI request failed (" + res2.status + ")");
+          }
+        } catch (e) {
+          if (e.name === "AbortError") throw e;
+          lastErr = e;
         }
-        lastErr = e;
       }
+      if (!waited) break; // full pass without a cooldown wait → done retrying
     }
 
-    // Fell through all endpoints with nothing
     if (full) return full;
-    // v38: free-tier limit hit → instant local answer / clear cooldown card (NO hang, NO vague error)
+    // Free-tier still blocking after patient retries → local quick answer or clear cooldown card
     if (sawFreeLimit || Date.now() < rlUntil) {
       if (Date.now() >= rlUntil) { rlSecs = 45; rlUntil = Date.now() + 45000; }
       const lastU = (() => {
@@ -5053,16 +4953,7 @@ print("POWERED BY SEA")`,
       if (local) return local;
       return cooldownMsg();
     }
-    if (!hardFired) {
-      abortCtrl = new AbortController();
-      const ultra = await ultraFastRetry();
-      if (ultra) return ultra;
-    }
     throw lastErr || new Error("All AI endpoints failed");
-    } finally {
-      clearTimeout(hardTimer);
-      if (partialShown && full) { try { yieldCb(full, ""); } catch (_) {} }
-    }
   }
 
   let yieldCb = () => {};
@@ -5070,8 +4961,8 @@ print("POWERED BY SEA")`,
   /* ---------- Send flow ---------- */
   async function sendMessage(presetText, reuseLastUser = false) {
     if (streaming) {
-      // v35: answers cannot be skipped — full reply always appears (max 5s)
-      if (abortCtrl) { toast("Full answer is loading — it will appear within 5 seconds", ""); return; }
+      // answers cannot be skipped — full reply always appears (no time limit)
+      if (abortCtrl) { toast("Full answer is loading — it will come through, no time limit", ""); return; }
       // stuck streaming flag (previous crash) — unstick and continue
       streaming = false;
       sendBtn.classList.remove("streaming");
