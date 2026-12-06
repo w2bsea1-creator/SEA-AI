@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-17";
+  const SEA_BUILD = "20261205-18";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -79,6 +79,7 @@
   const LS_STATS = "sea_ai_stats_v1";
   const LS_MEMORY = "sea_ai_memory_v1";
   const LS_STYLE = "sea_ai_style_v1";
+  const LS_FOLDER = "sea_ai_folder_v1";
   const LS_TEMP = "sea_ai_temp_v1";
   let chats = [];            // [{id,title,messages:[{role,content}]}]
   let activeId = null;
@@ -87,6 +88,9 @@
   let welcomed = false;
   let ttsOn = false;
   let creativity = 70;
+  let folderFilter = ""; // "" = all
+  let csTargetId = null;  // chat settings target
+  let compareMode = false;
   let listening = false;
   let recognition = null;
   let webOn = false;
@@ -96,7 +100,7 @@
   let callSeconds = 0;
   let callTimerInt = null;
   let callAwaiting = false;
-  let stats = { messages: 0, chats: 0, images: 0, words: 0, days: {} };
+  let stats = { messages: 0, chats: 0, images: 0, words: 0, days: {}, respMs: {}, models: {}, videos: 0, tokens: 0, streaks: {} };
   let memory = [];          // [{id, text}] user facts the AI remembers
   let imgStyle = "auto";    // photo|anime|3d|art|cyber|auto
   let enhanceOn = false;    // prompt enhancer toggle
@@ -226,19 +230,142 @@
       .replace(/"/g, "&quot;");
   }
 
+  /* --- tiny math renderer (LaTeX-ish → HTML, no CDN) --- */
+  function renderMath(tex) {
+    let s = escapeHtml(tex);
+    for (let i = 0; i < 6; i++) {
+      s = s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '<span class="frac"><span class="num">$1</span><span class="den">$2</span></span>');
+      s = s.replace(/\\sqrt\{([^{}]+)\}/g, '√<span style="border-top:1.5px solid currentColor;padding-top:1px">$1</span>');
+      s = s.replace(/\^\{([^{}]+)\}/g, "<sup>$1</sup>");
+      s = s.replace(/_\{([^{}]+)\}/g, "<sub>$1</sub>");
+      s = s.replace(/\^([\w]+)/g, "<sup>$1</sup>");
+      s = s.replace(/_([\w]+)/g, "<sub>$1</sub>");
+    }
+    const map = {
+      "\\times": "×", "\\cdot": "·", "\\pm": "±",
+      "\\le": "≤", "\\ge": "≥", "\\neq": "≠", "\\approx": "≈",
+      "\\pi": "π", "\\alpha": "α", "\\beta": "β", "\\gamma": "γ",
+      "\\delta": "δ", "\\theta": "θ", "\\lambda": "λ", "\\mu": "μ",
+      "\\sigma": "σ", "\\omega": "ω", "\\Delta": "Δ",
+      "\\sum": "∑", "\\prod": "∏", "\\int": "∫", "\\infty": "∞",
+      "\\rightarrow": "→", "\\leftarrow": "←", "\\Rightarrow": "⇒",
+      "\\in": "∈", "\\cup": "∪", "\\cap": "∩",
+      "\\forall": "∀", "\\exists": "∃",
+      "\\quad": "&nbsp;&nbsp;&nbsp;&nbsp;",
+    };
+    for (const [k, v] of Object.entries(map)) s = s.split(k).join(v);
+    s = s.replace(/\\([a-zA-Z]+)/g, "$1");
+    return s;
+  }
+
+  /* --- lightweight syntax highlighter (no CDN) --- */
+  function highlightCode(code, lang) {
+    const L = (lang || "").toLowerCase();
+    const rules = [];
+    if (["js", "javascript", "ts", "typescript", "jsx", "tsx"].includes(L)) {
+      rules.push(
+        [/(\/\/[^\n]*)/g, "tok-com"],
+        [/\/\*[\s\S]*?\*\//g, "tok-com"],
+        [/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)/g, "tok-str"],
+        [/\b(function|return|const|let|var|if|else|for|while|class|new|import|export|from|async|await|try|catch|finally|typeof|instanceof|this|extends|super|switch|case|break|continue|default|delete|void|yield|do|in|of)\b/g, "tok-kw"],
+        [/\b(true|false|null|undefined|NaN|Infinity)\b/g, "tok-num"],
+        [/\b(\d+(?:\.\d+)?)\b/g, "tok-num"],
+        [/\b([A-Za-z_$][\w$]*)(?=\()/g, "tok-fn"],
+      );
+    } else if (["py", "python"].includes(L)) {
+      rules.push(
+        [/(#[^\n]*)/g, "tok-com"],
+        [/("""[\s\S]*?"""|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g, "tok-str"],
+        [/\b(def|class|return|if|elif|else|for|while|import|from|as|with|try|except|finally|raise|lambda|pass|break|continue|global|nonlocal|yield|assert|del|in|is|not|and|or)\b/g, "tok-kw"],
+        [/\b(True|False|None)\b/g, "tok-num"],
+        [/\b(\d+(?:\.\d+)?)\b/g, "tok-num"],
+        [/\b([A-Za-z_][\w]*)(?=\()/g, "tok-fn"],
+      );
+    } else if (["html", "htm", "svg", "xml"].includes(L)) {
+      rules.push(
+        [/(<!--[\s\S]*?-->)/g, "tok-com"],
+        [/(<\/?[\w-]+)/g, "tok-tag"],
+        [/([\w-]+)(?==)/g, "tok-attr"],
+      );
+    } else if (["css"].includes(L)) {
+      rules.push(
+        [/\/\*[\s\S]*?\*\//g, "tok-com"],
+        [/(#[0-9a-fA-F]{3,8}\b)/g, "tok-num"],
+        [/([\w-]+)(?=:)/g, "tok-attr"],
+      );
+    } else if (["json"].includes(L)) {
+      rules.push(
+        [/("(?:[^"\\]|\\.)*")(?=\s*:)/g, "tok-attr"],
+        [/("(?:[^"\\]|\\.)*")/g, "tok-str"],
+        [/\b(-?\d+(?:\.\d+)?)\b/g, "tok-num"],
+        [/\b(true|false|null)\b/g, "tok-kw"],
+      );
+    } else if (["bash", "sh", "shell"].includes(L)) {
+      rules.push(
+        [/(#[^\n]*)/g, "tok-com"],
+        [/("(?:[^"\\]|\\.)*")/g, "tok-str"],
+        [/\b(if|then|fi|for|do|done|while|case|esac|function|return|echo|cd|export|local)\b/g, "tok-kw"],
+      );
+    } else if (["sql"].includes(L)) {
+      rules.push(
+        [/\b(SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|DROP|JOIN|LEFT|RIGHT|INNER|OUTER|ON|GROUP|ORDER|BY|HAVING|LIMIT|AS|AND|OR|NOT|NULL|PRIMARY|KEY)\b/gi, "tok-kw"],
+        [/('(?:[^']|'')*')/g, "tok-str"],
+        [/\b(\d+(?:\.\d+)?)\b/g, "tok-num"],
+      );
+    }
+    if (!rules.length) return code;
+    let out = code;
+    const slots = [];
+    // letter-only placeholders so digit rules can't eat the index
+    const toLetters = (n) => String(n).split("").map((d) => "abcdefghij"[+d]).join("");
+    const stash = (cls, html) => {
+      slots.push('<span class="' + cls + '">' + html + "</span>");
+      return "\u0000" + toLetters(slots.length - 1) + "\u0000";
+    };
+    for (const [re, cls] of rules) {
+      out = out.replace(re, (m) => stash(cls, m));
+    }
+    out = out.replace(/\u0000([a-j]+)\u0000/g, (_, key) => {
+      const n = key.split("").map((c) => "abcdefghij".indexOf(c)).join("");
+      return slots[+n] || "";
+    });
+    return out;
+  }
+
   function mdRender(src) {
     let t = escapeHtml(src);
 
-    // code blocks ```lang ... ``` (with Copy + Run bar)
+    // code fences: mermaid + normal (Copy + Run + syntax highlight)
     t = t.replace(/```([\w+-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
       const clean = code.replace(/\n$/, "");
       const L = (lang || "").toLowerCase();
+      if (L === "mermaid") {
+        return '\n<div class="mermaid-block"><div class="code-bar"><button class="code-btn" data-code-copy="1" type="button">Copy</button></div><pre class="mermaid-src">' + clean + '</pre><div class="mermaid-out" data-mmd="1">Rendering diagram…</div></div>\n';
+      }
       const runnable = ["html", "htm"].includes(L) || (L === "" && /<(html|div|button|style)/i.test(clean));
-      const runBtn = runnable ? `<button class="code-btn run" data-code-run="1" type="button">▶ Run</button>` : "";
-      return `<pre><div class="code-bar"><button class="code-btn" data-code-copy="1" type="button">Copy</button>${runBtn}</div><code data-lang="${L}">${clean}</code></pre>`;
+      const runBtn = runnable ? '<button class="code-btn run" data-code-run="1" type="button">▶ Run</button>' : "";
+      const langLabel = L ? '<span class="code-lang">' + escapeHtml(L) + "</span>" : "";
+      return '<pre><div class="code-bar">' + langLabel + '<button class="code-btn" data-code-copy="1" type="button">Copy</button>' + runBtn + '</div><code data-lang="' + L + '">' + highlightCode(clean, L) + "</code></pre>";
     });
     // inline code
     t = t.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+
+    // math $$display$$ then $inline$
+    t = t.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => '\n<div class="math-block">' + renderMath(m.trim()) + "</div>\n");
+    t = t.replace(/\$([^$\n]+)\$/g, (_, m) => '<span class="math-inline">' + renderMath(m.trim()) + "</span>");
+
+    // GFM tables
+    t = t.replace(/(?:^|\n)((?:\|[^\n]+\|(?:[ \t]*\n|$))+)/g, (block) => {
+      const rows = block.trim().split("\n").filter((r) => r.includes("|"));
+      if (rows.length < 2) return block;
+      const parseRow = (r) => r.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").map((c) => c.trim());
+      if (!rows[1] || !/^[\s:|-]+$/.test(rows[1])) return block;
+      const head = parseRow(rows[0]);
+      const body = rows.slice(2).map(parseRow);
+      const th = head.map((c) => "<th>" + c + "</th>").join("");
+      const tb = body.map((r) => "<tr>" + r.map((c) => "<td>" + c + "</td>").join("") + "</tr>").join("");
+      return "\n<table><thead><tr>" + th + "</tr></thead><tbody>" + tb + "</tbody></table>\n";
+    });
 
     // headings
     t = t.replace(/^######\s+(.+)$/gm, "<h4>$1</h4>")
@@ -292,25 +419,104 @@
   }
 
   /* ---------- Rendering ---------- */
-  function renderHistory() {
-    historyList.innerHTML = "";
-    if (!chats.length) {
-      historyList.innerHTML = '<div class="hist-empty">No chats yet</div>';
-      return;
-    }
-    chats.forEach((c) => {
-      const el = document.createElement("div");
-      el.className = "hist-item" + (c.id === activeId ? " active" : "");
-      el.innerHTML = `<span class="htxt"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ${escapeHtml(c.title)}</span>
-        <button class="del" title="Delete" aria-label="Delete chat">✕</button>`;
-      el.addEventListener("click", (e) => {
-        if (e.target.classList.contains("del")) {
-          chats = chats.filter((x) => x.id !== c.id);
-          if (activeId === c.id) activeId = chats[0]?.id || null;
-          if (!chats.length) newChat(true);
-          renderHistory(); renderMessages(); save();
+  function allFolders() {
+    const set = new Set();
+    chats.forEach((c) => { if (c.folder && String(c.folder).trim()) set.add(String(c.folder).trim()); });
+    return Array.from(set).sort();
+  }
+
+  function renderFolderBar() {
+    const bar = $("#folderBar");
+    if (!bar) return;
+    const folders = allFolders();
+    if (!folders.length && !folderFilter) { bar.innerHTML = ""; return; }
+    let html = `<button class="fchip${folderFilter === "" ? " active" : ""}" data-f="">All</button>`;
+    html += folders.map((f) =>
+      `<button class="fchip${folderFilter === f ? " active" : ""}" data-f="${escapeAttr(f)}">${escapeHtml(f)}</button>`
+    ).join("");
+    html += `<button class="fchip add" data-f="__add__" title="New folder">+ Folder</button>`;
+    bar.innerHTML = html;
+    bar.querySelectorAll(".fchip").forEach((b) => {
+      b.addEventListener("click", () => {
+        const f = b.dataset.f;
+        if (f === "__add__") {
+          const name = prompt("New folder name:");
+          if (name && name.trim()) {
+            folderFilter = name.trim().slice(0, 24);
+            const c = currentChat();
+            if (c) { c.folder = folderFilter; save(); }
+            try { localStorage.setItem(LS_FOLDER, folderFilter); } catch (_) {}
+            renderFolderBar(); renderHistory();
+            toast("Folder → " + folderFilter, "ok");
+          }
           return;
         }
+        folderFilter = f || "";
+        try { localStorage.setItem(LS_FOLDER, folderFilter); } catch (_) {}
+        renderFolderBar(); renderHistory();
+      });
+    });
+  }
+
+  function renderHistory() {
+    historyList.innerHTML = "";
+    renderFolderBar();
+    let list = chats.slice();
+    if (folderFilter) list = list.filter((c) => (c.folder || "") === folderFilter);
+    // pinned first
+    list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    if (!list.length) {
+      historyList.innerHTML = `<div class="hist-empty">${folderFilter ? "No chats in this folder" : "No chats yet"}</div>`;
+      return;
+    }
+    list.forEach((c) => {
+      const el = document.createElement("div");
+      el.className = "hist-item" + (c.id === activeId ? " active" : "") + (c.pinned ? " pinned" : "");
+      const folderTag = c.folder ? `<span class="fname">${escapeHtml(c.folder)}</span>` : "";
+      el.innerHTML = `<span class="htxt">${folderTag}<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> ${escapeHtml(c.title)}</span>
+        <button class="pin${c.pinned ? " on" : ""}" title="Pin" aria-label="Pin chat">${c.pinned ? "📌" : "📍"}</button>
+        <button class="gear" title="Chat settings" aria-label="Chat settings">⚙</button>
+        <button class="del" title="Delete" aria-label="Delete chat">✕</button>`;
+      el.querySelector(".pin").addEventListener("click", (e) => {
+        e.stopPropagation();
+        c.pinned = !c.pinned;
+        save(); renderHistory();
+        toast(c.pinned ? "Pinned" : "Unpinned", "ok");
+      });
+      el.querySelector(".gear").addEventListener("click", (e) => {
+        e.stopPropagation();
+        openChatSettings(c.id);
+      });
+      el.querySelector(".del").addEventListener("click", (e) => {
+        e.stopPropagation();
+        chats = chats.filter((x) => x.id !== c.id);
+        if (activeId === c.id) activeId = chats[0]?.id || null;
+        if (!chats.length) newChat(true);
+        renderHistory(); renderMessages(); save();
+      });
+      // double-click → inline rename
+      el.addEventListener("dblclick", (e) => {
+        if (e.target.closest("button")) return;
+        const span = el.querySelector(".htxt");
+        if (!span || el.querySelector(".rename-input")) return;
+        const orig = c.title;
+        span.innerHTML = `<input class="rename-input" value="${escapeAttr(orig)}" maxlength="80" />`;
+        const inp = span.querySelector("input");
+        inp.focus(); inp.select();
+        const commit = () => {
+          const v = inp.value.trim();
+          if (v) c.title = v.slice(0, 80);
+          save(); renderHistory();
+        };
+        inp.addEventListener("blur", commit);
+        inp.addEventListener("keydown", (ev) => {
+          ev.stopPropagation();
+          if (ev.key === "Enter") { ev.preventDefault(); inp.blur(); }
+          if (ev.key === "Escape") { inp.value = orig; inp.blur(); }
+        });
+      });
+      el.addEventListener("click", (e) => {
+        if (e.target.closest("button") || e.target.closest("input")) return;
         activeId = c.id;
         renderHistory(); renderMessages(); closeSidebar();
       });
@@ -345,7 +551,16 @@
         </div>
       </div>`;
     const bubble = wrap.querySelector(".bubble");
-    if (m.pending) {
+    if (m.pending && m.type === "compare") {
+      bubble.innerHTML = '<div class="cmp-grid">' + (m.cols || []).map((col) =>
+        `<div class="cmp-col"><h5>${escapeHtml(col.label)}<em>${col.ms ? col.ms + "ms" : "…"}</em></h5><div class="cmp-body"><span class="typing"><i></i><i></i><i></i></span></div></div>`
+      ).join("") + "</div>";
+    } else if (m.type === "compare") {
+      bubble.innerHTML = '<div class="cmp-grid">' + (m.cols || []).map((col) =>
+        `<div class="cmp-col"><h5>${escapeHtml(col.label)}<em>${col.ms}ms</em></h5><div class="cmp-body">${mdRender(String(col.content || ""))}</div></div>`
+      ).join("") + "</div>";
+      bindCodeActions(bubble);
+    } else if (m.pending) {
       bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
     } else if (m.type === "image" || m.type === "video") {
       bubble.innerHTML = renderMediaMsg(m);
@@ -361,8 +576,13 @@
           `<a class="src-chip" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> ${escapeHtml(s.title)}</a>`
         ).join("") + "</div>";
       }
+      if (m.ms && m.role !== "user") {
+        const spd = m.cps ? ` · <b>${m.cps}</b> chars/s` : "";
+        html += `<div class="msg-meta">⚡ ${(m.ms / 1000).toFixed(2)}s${spd}</div>`;
+      }
       bubble.innerHTML = html;
       bindCodeActions(bubble);
+      renderMermaid(bubble);
     }
 
     wrap.querySelector(".copy").addEventListener("click", async (e) => {
@@ -1394,6 +1614,9 @@
       msg.duration = dur;
       save();
       refreshMediaNode(msg);
+      bumpStat("video", 0);
+      stats.videos = (stats.videos || 0) + 1;
+      save();
       speakIfOn("Here's the video you asked for.");
       toast(`SEA AI video ready — ${res}p · ${dur}s`, "ok");
     } catch (e) {
@@ -1550,6 +1773,50 @@
   }
 
   /* ---------- Code: Copy + Run (live preview) ---------- */
+  let mermaidLoaded = false;
+  function renderMermaid(root) {
+    const nodes = (root || document).querySelectorAll(".mermaid-out[data-mmd]");
+    if (!nodes.length) return;
+    if (!mermaidLoaded && !window.mermaid) {
+      // load mermaid once from CDN (works on live site; preview may block)
+      mermaidLoaded = true;
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.css";
+      document.head.appendChild(link);
+      const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js";
+      sc.onload = () => {
+        try {
+          window.mermaid.initialize({ startOnLoad: false, theme: "dark", securityLevel: "loose" });
+        } catch (_) {}
+        document.querySelectorAll(".mermaid-out[data-mmd]").forEach((el) => drawMermaid(el));
+      };
+      sc.onerror = () => {
+        document.querySelectorAll(".mermaid-out[data-mmd]").forEach((el) => {
+          const src = el.parentElement && el.parentElement.querySelector(".mermaid-src");
+          el.innerHTML = '<div class="mermaid-fallback">' + escapeHtml(src ? src.textContent : "diagram unavailable (offline)") + "</div>";
+        });
+      };
+      document.head.appendChild(sc);
+      return;
+    }
+    nodes.forEach((el) => drawMermaid(el));
+  }
+
+  function drawMermaid(el) {
+    try {
+      const src = el.parentElement && el.parentElement.querySelector(".mermaid-src");
+      if (!src) return;
+      const id = "mmd" + Math.random().toString(36).slice(2, 9);
+      window.mermaid.render(id, src.textContent).then(({ svg }) => {
+        el.innerHTML = svg;
+      }).catch(() => {
+        el.innerHTML = '<div class="mermaid-fallback">' + escapeHtml(src.textContent) + "</div>";
+      });
+    } catch (_) {}
+  }
+
   function bindCodeActions(root) {
     (root || document).querySelectorAll("pre .code-btn").forEach((btn) => {
       if (btn._bound) return;
@@ -2165,6 +2432,119 @@
   }
 
   /* ================= DASHBOARD ================= */
+  function renderInsights(dashBody) {
+    try {
+      // ---- Heatmap: last 18 weeks ----
+      const hm = $("#heatMap");
+      if (hm) {
+        const days = stats.days || {};
+        const today = new Date();
+        const start = new Date(today);
+        start.setDate(start.getDate() - (18 * 7 - 1));
+        // align to Sunday
+        while (start.getDay() !== 0) start.setDate(start.getDate() - 1);
+        let html = "";
+        const d = new Date(start);
+        while (d <= today) {
+          html += '<div class="hm-col">';
+          for (let i = 0; i < 7; i++) {
+            if (d > today) { html += '<div class="hm-cell"></div>'; d.setDate(d.getDate() + 1); continue; }
+            const key = d.toISOString().slice(0, 10);
+            const n = days[key] || 0;
+            const lvl = n === 0 ? "" : n <= 2 ? " l1" : n <= 6 ? " l2" : " l3";
+            html += `<div class="hm-cell${lvl}" title="${key}: ${n} messages"></div>`;
+            d.setDate(d.getDate() + 1);
+          }
+          html += "</div>";
+        }
+        hm.innerHTML = html;
+      }
+
+      // ---- Model usage bars ----
+      const mu = $("#modelUsage");
+      if (mu) {
+        const models = stats.models || {};
+        const entries = Object.entries(models).sort((a, b) => b[1] - a[1]).slice(0, 6);
+        if (!entries.length) {
+          mu.innerHTML = '<div class="mem-empty">No replies yet — start chatting!</div>';
+        } else {
+          const max = entries[0][1] || 1;
+          const names = {};
+          Array.from(modelSelect.options).forEach((o) => { names[o.value] = o.text; });
+          mu.innerHTML = entries.map(([k, v]) =>
+            `<div class="mu-row"><span class="mu-name">${escapeHtml(names[k] || k)}</span><div class="mu-bar"><div class="mu-fill" style="width:${Math.round((v / max) * 100)}%"></div></div><span class="mu-n">${v}</span></div>`
+          ).join("");
+        }
+      }
+
+      // ---- Achievements ----
+      const badgesEl = $("#badges");
+      if (badgesEl) {
+        const msgs = stats.messages || 0;
+        const imgs = stats.images || 0;
+        const vids = stats.videos || 0;
+        const daysN = Object.keys(stats.days || {}).length;
+        const modelsN = Object.keys(stats.models || {}).length;
+        const totalMs = Object.values(stats.respMs || {}).flat();
+        const avgMs = totalMs.length ? Math.round(totalMs.reduce((a, b) => a + b, 0) / totalMs.length) : 0;
+        const defs = [
+          { ico: "🐣", lab: "First words", ok: msgs >= 1 },
+          { ico: "💬", lab: "100 chats msg", ok: msgs >= 100 },
+          { ico: "🔥", lab: "500 messages", ok: msgs >= 500 },
+          { ico: "🖼️", lab: "10 images", ok: imgs >= 10 },
+          { ico: "🎬", lab: "5 videos", ok: vids >= 5 },
+          { ico: "📅", lab: "7 active days", ok: daysN >= 7 },
+          { ico: "🧠", lab: "3 models used", ok: modelsN >= 3 },
+          { ico: "⚡", lab: "Avg < 3s reply", ok: avgMs > 0 && avgMs < 3000 },
+          { ico: "🏆", lab: "1000 messages", ok: msgs >= 1000 },
+          { ico: "🌊", lab: "SEA legend", ok: msgs >= 50 && imgs >= 5 },
+        ];
+        badgesEl.innerHTML = defs.map((b) =>
+          `<div class="badge${b.ok ? " unlocked" : ""}" title="${b.ok ? "Unlocked!" : "Locked"}"><span class="b-ico">${b.ico}</span>${b.lab}</div>`
+        ).join("");
+      }
+
+      // ---- Weekly report button ----
+      const wbtn = $("#weeklyBtn");
+      const wout = $("#weeklyOut");
+      if (wbtn && wout && !wbtn._bound) {
+        wbtn._bound = true;
+        wbtn.addEventListener("click", async () => {
+          const days = stats.days || {};
+          let sum = 0, best = "-", bestN = 0;
+          const rows = [];
+          for (let i = 6; i >= 0; i--) {
+            const dt = new Date(); dt.setDate(dt.getDate() - i);
+            const key = dt.toISOString().slice(0, 10);
+            const n = days[key] || 0;
+            sum += n;
+            if (n > bestN) { bestN = n; best = key; }
+            rows.push(`${dt.toLocaleDateString(undefined, { weekday: "short" })}: ${n}`);
+          }
+          const models = stats.models || {};
+          const topModel = Object.entries(models).sort((a, b) => b[1] - a[1])[0];
+          const names = {};
+          Array.from(modelSelect.options).forEach((o) => { names[o.value] = o.text; });
+          const report =
+`📊 SEA AI Weekly Report
+${"─".repeat(28)}
+Messages this week: ${sum}
+Busiest day: ${best} (${bestN})
+Images made: ${stats.images || 0} · Videos: ${stats.videos || 0}
+Tokens (est): ${(stats.tokens || 0).toLocaleString()}
+Top model: ${topModel ? (names[topModel[0]] || topModel[0]) + " (" + topModel[1] + ")" : "—"}
+Active days total: ${Object.keys(days).length}
+${"─".repeat(28)}
+POWERED BY SEA`;
+          wout.textContent = report;
+          wout.classList.remove("hidden");
+          try { await navigator.clipboard.writeText(report); toast("Weekly report copied!", "ok"); }
+          catch (_) { toast("Report ready below", "ok"); }
+        });
+      }
+    } catch (e) { console.warn("insights", e); }
+  }
+
   function renderDashboard() {
     const days = stats.days || {};
     const totalDays = Object.keys(days).length;
@@ -2229,6 +2609,8 @@
         });
       });
     }
+
+    renderInsights(dashBody);
 
     // last 7 days chart
     const labels = [];
@@ -2363,6 +2745,11 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h2M8 17h4M14 13h2M14 17h2"/></svg>', label: "Save chat as PDF", hint: "print", run: () => exportChat("pdf") },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', label: "Copy share link for this chat", hint: "", run: () => shareChatLink() },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>', label: "Toggle sidebar (show / hide)", hint: "Ctrl+B", run: () => toggleSidebar() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2v-4M9 21H5a2 2 0 0 1-2-2v-4"/></svg>', label: "Compare 2 models side-by-side", hint: "", run: () => toggleCompareMode() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>', label: "Chat settings (rename / folder / instructions)", hint: "", run: () => { const c = currentChat(); if (c) openChatSettings(c.id); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>', label: "Export ALL chats (JSON backup)", hint: "", run: () => exportAllChats() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>', label: "Import chats from JSON backup", hint: "", run: () => importInput.click() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>', label: "Pin current chat", hint: "", run: () => { const c = currentChat(); if (c) { c.pinned = !c.pinned; save(); renderHistory(); toast(c.pinned ? "Pinned" : "Unpinned", "ok"); } } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>', label: "Toggle focus mode (hide sidebar)", hint: "Ctrl+Shift+Z", run: () => { const b = $("#focusBtn"); b && b.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>', label: "Search in this chat", hint: "Ctrl+F", run: () => { const b = $("#chatSearchBtn"); b && b.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>', label: "Raise creativity (more imaginative)", hint: "", run: () => { creativity = Math.min(100, creativity + 15); const tr = $("#tempRange"); if (tr) tr.value = creativity; const tv = $("#tempVal"); if (tv) tv.textContent = creativity; save(); toast("Creativity → " + creativity, "ok"); } },
@@ -2543,6 +2930,10 @@ print("POWERED BY SEA")`,
     abortCtrl = new AbortController();
     let sys = PERSONAS[personaSelect.value] || SYSTEM_PROMPT;
     sys += memoryContext();
+    try {
+      const cc = currentChat();
+      if (cc && cc.instructions) sys += "\n\n[This chat's custom instructions — always follow:]\n" + String(cc.instructions).slice(0, 500);
+    } catch (_) {}
     if (webSources && webSources.length) sys += buildWebContext(webSources);
     // vision: if last user msg has image, try multimodal content array
     const msgs = [{ role: "system", content: sys }, ...history.map((m) => ({ ...m }))];
@@ -2676,6 +3067,9 @@ print("POWERED BY SEA")`,
       }
       let userContent = text;
       let userImage = null;
+      if (webAuto) {
+        userContent = "Summarize this webpage clearly with key points, title, and takeaways:\n" + webAuto;
+      }
       if (attachment && attachment.kind === "image" && attachment.imageData) {
         userImage = attachment.imageData;
         userContent = text + `\n\n[Attached image: ${attachment.name} — describe or answer about it if relevant.]`;
@@ -2687,6 +3081,27 @@ print("POWERED BY SEA")`,
       addMemory(text);
     } else if (!c.messages.length || c.messages[c.messages.length - 1].role !== "user") {
       return;
+    }
+
+    // Model compare mode (Mega Pack 4)
+    if (compareMode && !reuseLastUser && text) {
+      input.value = "";
+      autoGrow();
+      compareMode = false;
+      input.classList.remove("compare-on");
+      input.placeholder = "Ask anything… or describe an image / video to generate";
+      clearAttachment();
+      runModelCompare(text);
+      return;
+    }
+
+    // Paste-a-link → auto summarize (single URL message)
+    let webAuto = null;
+    if (!reuseLastUser) {
+      const justUrl = text.match(/^https?:\/\/\S{8,}$/i);
+      if (justUrl && !detectMediaIntent(text)) {
+        webAuto = text;
+      }
     }
 
     // Smart media intent: /imagine, /video, or natural language (image/video banao…)
@@ -2733,17 +3148,36 @@ print("POWERED BY SEA")`,
     sendBtn.classList.add("streaming");
     const bubble = messagesEl.lastElementChild.querySelector(".bubble");
     let lastPaint = 0;
+    const t0 = performance.now();
+    let streamStart = 0;
+    let lastLen = 0;
+    let cps = 0;
 
     yieldCb = (full, think) => {
       pending.content = full;
-      // throttle: repaint at most every 90ms (fast streams stay smooth, not janky)
       const now = Date.now();
+      // speed metrics
+      if (!streamStart) streamStart = now;
+      const elapsed = (now - streamStart) / 1000;
+      if (elapsed > 0.25) {
+        const delta = full.length - lastLen;
+        if (delta >= 0) {
+          const inst = delta / Math.max(0.05, (now - (yieldCb._lastT || streamStart)) / 1000);
+          cps = cps ? Math.round(cps * 0.7 + inst * 0.3) : Math.round(inst);
+        }
+        lastLen = full.length;
+      }
+      yieldCb._lastT = now;
+      // throttle: repaint at most every 90ms (fast streams stay smooth, not janky)
       if (now - lastPaint < 90) return;
       lastPaint = now;
       const thinkHtml = !full && think
         ? `<span class="think-bubble">${escapeHtml(think.slice(-260))}</span>`
         : "";
-      bubble.innerHTML = thinkHtml + mdRender(full) + '<span class="typing"><i></i><i></i><i></i></span>';
+      const speedHtml = cps > 0
+        ? `<div class="stream-speed"><b>${cps}</b> chars/s <span>·</span> <b>${(full.length).toLocaleString()}</b> chars</div>`
+        : "";
+      bubble.innerHTML = thinkHtml + mdRender(full) + speedHtml + '<span class="typing"><i></i><i></i><i></i></span>';
       scrollBottom();
     };
 
@@ -2771,7 +3205,7 @@ print("POWERED BY SEA")`,
 
       // LIVE WEB SEARCH (manual toggle OR auto-research keywords)
       let webSources = [];
-      const autoResearch = wantsResearch(probeText);
+      const autoResearch = wantsResearch(probeText) || !!webAuto;
       if (webOn || autoResearch) {
         bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> <svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> ' + (autoResearch && !webOn ? "Researching latest info…" : "Searching the web…");
         try { webSources = await webSearch(probeText || text); } catch (_) {}
@@ -2797,6 +3231,24 @@ print("POWERED BY SEA")`,
       abortCtrl = null;
       sendBtn.classList.remove("streaming");
       yieldCb = () => {};
+      // Insights: response time + model usage + token estimate (Mega Pack 4)
+      try {
+        const ms = Math.round(performance.now() - t0);
+        if (pending && pending.content && !pending.pending && !pending.content.startsWith("⚠️")) {
+          const mk = modelSelect.value || "openai-fast";
+          stats.respMs = stats.respMs || {};
+          const arr = Array.isArray(stats.respMs[mk]) ? stats.respMs[mk] : [];
+          arr.push(ms);
+          if (arr.length > 40) arr.shift();
+          stats.respMs[mk] = arr;
+          stats.models = stats.models || {};
+          stats.models[mk] = (stats.models[mk] || 0) + 1;
+          const words = String(pending.content).split(/\s+/).filter(Boolean).length;
+          stats.tokens = (stats.tokens || 0) + Math.round(words * 1.3);
+          pending.ms = ms;
+          pending.cps = cps || 0;
+        }
+      } catch (_) {}
       if (pending && pending.content && !pending.pending) {
         notifyReply("SEA AI replied", String(pending.content).slice(0, 120) + "…");
         showSuggestions(String(pending.content || ""));
@@ -3251,6 +3703,13 @@ print("POWERED BY SEA")`,
           return;
         }
       }
+      // single link paste → tip
+      try {
+        const txt = (e.clipboardData.getData("text") || "").trim();
+        if (/^https?:\/\/\S{10,}$/i.test(txt) && !input.value.trim()) {
+          setTimeout(() => toast("Link pasted — press Send for instant summary", "ok"), 80);
+        }
+      } catch (_) {}
     });
 
     // Preview modal buttons
@@ -3270,6 +3729,193 @@ print("POWERED BY SEA")`,
       if (w) { w.document.write(doc); w.document.close(); }
     });
   })();
+
+  /* ---------- Chat Pro: settings modal, branch, import/export, compare ---------- */
+  function openChatSettings(id) {
+    const c = chats.find((x) => x.id === id);
+    if (!c) return;
+    csTargetId = id;
+    $("#csTitle").value = c.title || "";
+    $("#csFolder").value = c.folder || "";
+    $("#csInstr").value = c.instructions || "";
+    const dl = $("#folderList");
+    if (dl) dl.innerHTML = allFolders().map((f) => `<option value="${escapeAttr(f)}"></option>`).join("");
+    openModal($("#chatSetModal"));
+  }
+
+  function exportAllChats() {
+    try {
+      const data = { app: "SEA AI", version: 1, exportedAt: new Date().toISOString(), chats };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `sea-ai-all-chats-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(`Exported ${chats.length} chats`, "ok");
+    } catch (_) { toast("Export failed", "err"); }
+  }
+
+  function importChatsFromFile(file) {
+    const fr = new FileReader();
+    fr.onload = () => {
+      try {
+        const data = JSON.parse(fr.result);
+        const incoming = Array.isArray(data) ? data : (data.chats || []);
+        if (!Array.isArray(incoming) || !incoming.length) throw new Error("empty");
+        let n = 0;
+        incoming.forEach((c) => {
+          if (!c || !Array.isArray(c.messages)) return;
+          chats.unshift({
+            id: uid(),
+            title: String(c.title || "Imported chat").slice(0, 80),
+            messages: c.messages.filter((m) => m && m.role).map((m) => ({
+              role: m.role === "user" ? "user" : "assistant",
+              content: String(m.content || ""),
+              display: m.display || m.content || "",
+              ts: m.ts || Date.now(),
+            })),
+            folder: c.folder || "",
+            pinned: !!c.pinned,
+            instructions: c.instructions || "",
+            createdAt: Date.now(),
+          });
+          n++;
+        });
+        if (!chats.length) activeId = chats[0].id;
+        save(); renderHistory(); renderMessages();
+        toast(`Imported ${n} chats`, "ok");
+      } catch (_) { toast("Invalid chat file", "err"); }
+    };
+    fr.readAsText(file);
+  }
+
+  // hidden file input for import
+  const importInput = document.createElement("input");
+  importInput.type = "file";
+  importInput.accept = ".json,application/json";
+  importInput.style.display = "none";
+  document.body.appendChild(importInput);
+  importInput.addEventListener("change", () => {
+    if (importInput.files && importInput.files[0]) importChatsFromFile(importInput.files[0]);
+    importInput.value = "";
+  });
+
+  $("#csSave") && $("#csSave").addEventListener("click", () => {
+    const c = chats.find((x) => x.id === csTargetId);
+    if (!c) return;
+    const t = $("#csTitle").value.trim();
+    const f = $("#csFolder").value.trim().slice(0, 24);
+    const ins = $("#csInstr").value.trim().slice(0, 500);
+    if (t) c.title = t;
+    c.folder = f;
+    c.instructions = ins;
+    save(); renderHistory();
+    closeModal($("#chatSetModal"));
+    toast("Chat settings saved", "ok");
+  });
+  $("#csBranch") && $("#csBranch").addEventListener("click", () => {
+    const c = chats.find((x) => x.id === csTargetId);
+    if (!c) return;
+    // branch = duplicate chat as new copy
+    const copy = {
+      id: uid(),
+      title: (c.title || "Chat") + " ⑂",
+      messages: c.messages.map((m) => ({ ...m })),
+      folder: c.folder || "",
+      pinned: false,
+      instructions: c.instructions || "",
+      createdAt: Date.now(),
+    };
+    chats.unshift(copy);
+    activeId = copy.id;
+    stats.chats = (stats.chats || 0) + 1;
+    save(); renderHistory(); renderMessages();
+    closeModal($("#chatSetModal"));
+    toast("Branched into a new chat", "ok");
+  });
+  $("#csExport") && $("#csExport").addEventListener("click", () => {
+    csTargetId && exportChat("md"); // export current — switch target first
+    const prev = activeId;
+    activeId = csTargetId;
+    exportChat("json");
+    activeId = prev;
+    closeModal($("#chatSetModal"));
+  });
+  $("#csDelete") && $("#csDelete").addEventListener("click", () => {
+    chats = chats.filter((x) => x.id !== csTargetId);
+    if (activeId === csTargetId) activeId = chats[0]?.id || null;
+    if (!chats.length) newChat(true);
+    save(); renderHistory(); renderMessages();
+    closeModal($("#chatSetModal"));
+    toast("Chat deleted", "ok");
+  });
+
+  // Model compare: send same prompt to 2 models side-by-side
+  async function runModelCompare(promptText) {
+    const m1 = modelSelect.value || "openai-fast";
+    const opts = Array.from(modelSelect.options).map((o) => o.value);
+    const m2 = opts.find((v) => v !== m1) || m1;
+    const c = currentChat();
+    if (!c || !promptText) return;
+    const userMsg = { role: "user", content: promptText, display: promptText, ts: Date.now() };
+    c.messages.push(userMsg);
+    messagesEl.appendChild(msgNode(userMsg));
+    const cmp = {
+      role: "assistant", type: "compare", prompt: promptText, ts: Date.now(),
+      cols: [
+        { model: m1, label: modelSelect.options[modelSelect.selectedIndex]?.text || m1, content: "", ms: 0 },
+        { model: m2, label: "alt", content: "", ms: 0 },
+      ],
+      pending: true,
+    };
+    // fix second label
+    const opt2 = Array.from(modelSelect.options).find((o) => o.value === m2);
+    cmp.cols[1].label = opt2 ? opt2.text : m2;
+    c.messages.push(cmp);
+    messagesEl.appendChild(msgNode(cmp));
+    scrollBottom(); save();
+    const history = c.messages
+      .filter((m) => !m.pending && m !== cmp && (m.type !== "image" && m.type !== "video" && m.type !== "compare"))
+      .slice(0, -1)
+      .map((m) => ({ role: m.role, content: m.content }));
+    history.push({ role: "user", content: promptText });
+    for (let i = 0; i < cmp.cols.length; i++) {
+      const col = cmp.cols[i];
+      const t0 = performance.now();
+      try {
+        const saved = modelSelect.value;
+        modelSelect.value = col.model;
+        const ans = await askAI(history, []);
+        modelSelect.value = saved;
+        col.content = ans || "(no answer)";
+      } catch (e) {
+        col.content = "⚠️ " + (e.message || "failed");
+      }
+      col.ms = Math.round(performance.now() - t0);
+      // repaint compare node
+      const nodes = messagesEl.querySelectorAll(".msg");
+      const last = nodes[nodes.length - 1];
+      if (last) last.replaceWith(msgNode(cmp));
+      scrollBottom();
+    }
+    cmp.pending = false;
+    const last = messagesEl.lastElementChild;
+    if (last) last.replaceWith(msgNode(cmp));
+    bumpStat("msg", promptText.split(/\s+/).length);
+    save(); renderHistory(); scrollBottom();
+    toast("Model compare done", "ok");
+  }
+
+  // Compare toggle via cmdk / Shift+Enter in composer handled below
+  function toggleCompareMode() {
+    compareMode = !compareMode;
+    input.placeholder = compareMode
+      ? "COMPARE MODE: type a prompt — answered by 2 models side by side…"
+      : "Ask anything… or describe an image / video to generate";
+    input.classList.toggle("compare-on", compareMode);
+    toast(compareMode ? "Model compare ON — send to try" : "Model compare OFF", compareMode ? "ok" : "");
+  }
 
   // Gallery
   const galleryBtn = $("#galleryBtn");
@@ -3313,6 +3959,7 @@ print("POWERED BY SEA")`,
   else activeId = chats[0].id;
   renderHistory();
   renderMessages();
+  try { folderFilter = localStorage.getItem(LS_FOLDER) || ""; } catch (_) {}
   // ChatGPT-style sidebar: restore collapse preference (desktop only)
   try {
     if (!isMobileNav() && localStorage.getItem("sea_ai_sb") === "0") {
