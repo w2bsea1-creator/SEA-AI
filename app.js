@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-29";
+  const SEA_BUILD = "20261205-30";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
