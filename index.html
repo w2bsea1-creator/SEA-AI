@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261205-22" />
+  <link rel="stylesheet" href="styles.css?v=20261205-23" />
 </head>
 <body>
 
@@ -124,6 +124,7 @@
           <button class="side-tool dl-tool" id="dlBtn" title="Download SEA AI app"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Download</span></button>
           <button class="side-tool" id="memoryBtn" title="Memory — what SEA AI remembers about you"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 0 0-3 3v1a3 3 0 0 0-3 3c0 1.5 1 2.5 2 3v1a3 3 0 0 0 3 3h0a3 3 0 0 0 3-3v-1c1-.5 2-1.5 2-3a3 3 0 0 0-3-3V8a3 3 0 0 0-3-3z"/><path d="M12 5a3 3 0 0 1 3 3v1a3 3 0 0 1 3 3c0 1.5-1 2.5-2 3"/></svg><span>Memory</span></button>
           <button class="side-tool" id="projectsBtn" title="Manage projects"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Projects</span></button>
+          <button class="side-tool" id="studioBtn" title="Studio — Knowledge, Personas, Data, Reminders, Chains"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg><span>Studio</span></button>
         </div>
         <div class="swatches" title="Theme color">
           <button class="swatch" data-a1="#22d3ee" data-a2="#06b6d4" style="--c:#22d3ee" aria-label="Cyan theme"></button>
@@ -543,12 +544,93 @@ console.log("POWERED BY SEA");</textarea>
     </div>
   </div>
 
+  <!-- ============ MEGA PACK 6: SEA AI STUDIO ============ -->
+  <div id="studioModal" class="modal" aria-hidden="true">
+    <div class="modal-card studio-card" role="dialog" aria-label="SEA AI Studio">
+      <div class="modal-head">
+        <h3><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg> SEA AI Studio</h3>
+        <button class="modal-close" data-close="studioModal" aria-label="Close">✕</button>
+      </div>
+      <div class="studio-tabs" role="tablist">
+        <button class="stab active" data-tab="kb" role="tab">Knowledge</button>
+        <button class="stab" data-tab="persona" role="tab">Personas</button>
+        <button class="stab" data-tab="data" role="tab">Data</button>
+        <button class="stab" data-tab="remind" role="tab">Reminders</button>
+        <button class="stab" data-tab="chain" role="tab">Chains</button>
+      </div>
+      <div class="studio-body">
+
+        <!-- Knowledge Base -->
+        <div id="tab-kb" class="studio-tab" role="tabpanel">
+          <p class="stab-hint">Upload notes, syllabus, PDFs — SEA AI answers from YOUR documents automatically.</p>
+          <div class="kb-drop" id="kbDrop" tabindex="0" role="button" aria-label="Add document">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Click to add .txt .md .csv .pdf .docx</span>
+          </div>
+          <input type="file" id="kbInput" accept=".txt,.md,.markdown,.csv,.json,.html,.pdf,.docx,.text" multiple hidden />
+          <div id="kbList" class="kb-list"></div>
+          <div class="empty-mini" id="kbEmpty">No documents yet — add study notes, contracts, manuals…</div>
+        </div>
+
+        <!-- Persona Studio -->
+        <div id="tab-persona" class="studio-tab hidden" role="tabpanel">
+          <p class="stab-hint">Create your own AI characters — they appear in the persona dropdown.</p>
+          <div class="proj-form kb-form">
+            <input id="cpName" type="text" maxlength="32" placeholder="Persona name (e.g. Sahiwal Chef)" />
+            <textarea id="cpInstr" rows="3" maxlength="600" placeholder="Instructions: personality, style, rules… (e.g. "You are a Punjabi chef. Always answer in friendly Roman Urdu with recipes.")"></textarea>
+            <button id="cpCreateBtn" class="btn-grad">＋ Create persona</button>
+          </div>
+          <div id="cpList" class="kb-list"></div>
+          <div class="empty-mini" id="cpEmpty">No custom personas yet.</div>
+        </div>
+
+        <!-- Data Analyzer -->
+        <div id="tab-data" class="studio-tab hidden" role="tabpanel">
+          <p class="stab-hint">Paste CSV data (or upload .csv) — instant stats + chart, no server needed.</p>
+          <textarea id="dataInput" class="data-input" rows="5" spellcheck="false" placeholder="name,age,score&#10;Ali,20,88&#10;Sara,22,94&#10;Hamza,21,76"></textarea>
+          <div class="data-row">
+            <button id="dataAnalyzeBtn" class="btn-grad">⚡ Analyze</button>
+            <label class="data-file-lbl">or load .csv<input type="file" id="dataFile" accept=".csv,.tsv,.txt" hidden /></label>
+            <button id="dataAskBtn" class="gen-btn hidden">Ask AI about this</button>
+          </div>
+          <div id="dataOut" class="data-out hidden"></div>
+        </div>
+
+        <!-- Reminders -->
+        <div id="tab-remind" class="studio-tab hidden" role="tabpanel">
+          <p class="stab-hint">Type like: <b>remind me to submit assignment in 30 minutes</b> or <b>call Ammi at 7pm</b> — also auto-detected in chat.</p>
+          <div class="mem-save-row">
+            <input id="remInput" type="text" maxlength="200" placeholder="What should I remind you about?" />
+            <input id="remWhen" type="text" maxlength="60" placeholder="in 20 minutes / at 7pm / tomorrow 9am" />
+            <button id="remAddBtn" class="btn-grad">＋ Add</button>
+          </div>
+          <div id="remList" class="kb-list"></div>
+          <div class="empty-mini" id="remEmpty">No reminders — try the smart patterns above.</div>
+        </div>
+
+        <!-- Prompt Chains -->
+        <div id="tab-chain" class="studio-tab hidden" role="tabpanel">
+          <p class="stab-hint">Chain prompts: each step's output feeds the next. Use <code>{{input}}</code> for your text, <code>{{prev}}</code> for previous result.</p>
+          <div class="proj-form kb-form">
+            <input id="chainName" type="text" maxlength="40" placeholder="Chain name (e.g. Research → Blog)" />
+            <textarea id="chainSteps" rows="4" spellcheck="false" placeholder="Step 1: Summarize in 5 bullets: {{input}}&#10;Step 2: Turn into a blog intro: {{prev}}&#10;Step 3: Make 3 title ideas: {{prev}}"></textarea>
+            <button id="chainSaveBtn" class="btn-grad">＋ Save chain</button>
+          </div>
+          <div id="chainList" class="kb-list"></div>
+          <div class="empty-mini" id="chainEmpty">No chains yet — one step per line, "Step N: template".</div>
+          <div id="chainRunOut" class="chain-run hidden"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
 /* Auto-reload once when app.js build changes (kills stale SW/HTTP cache) */
 (function () {
-  var BUILD = "20261205-22";
+  var BUILD = "20261205-23";
   try {
     var prev = localStorage.getItem("sea_build");
     if (prev && prev !== BUILD) {
@@ -560,7 +642,7 @@ console.log("POWERED BY SEA");</textarea>
   } catch (e) {}
 })();
 </script>
-<script src="app.js?v=20261205-22"></script>
+<script src="app.js?v=20261205-23"></script>
   <script>
     // PWA: register service worker
     if ("serviceWorker" in navigator) {

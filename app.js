@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-22";
+  const SEA_BUILD = "20261205-23";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -83,6 +83,10 @@
   const LS_TEMP = "sea_ai_temp_v1";
   const LS_PROJECTS = "sea_ai_projects_v1";
   const LS_RESEARCH = "sea_ai_research_v1";
+  const LS_KB = "sea_ai_kb_v1";
+  const LS_CPERSONAS = "sea_ai_cpersonas_v1";
+  const LS_REMINDERS = "sea_ai_reminders_v1";
+  const LS_CHAINS = "sea_ai_chains_v1";
   let chats = [];            // [{id,title,messages:[{role,content}]}]
   let activeId = null;
   let streaming = false;
@@ -94,6 +98,10 @@
   let projectFilter = ""; // "" = all (MEGA PACK 5)
   let projects = [];      // [{id,name,color,instructions}] (MEGA PACK 5)
   let researchOn = false; // Deep Research toggle (MEGA PACK 5)
+  let kbDocs = [];        // [{id,name,text,enabled,addedAt}] (MEGA PACK 6)
+  let customPersonas = []; // [{id,name,instructions}] (MEGA PACK 6)
+  let reminders = [];     // [{id,text,dueAt,done,createdAt}] (MEGA PACK 6)
+  let chains = [];        // [{id,name,steps:[{template}]}] (MEGA PACK 6)
   let csTargetId = null;  // chat settings target
   let compareMode = false;
   let listening = false;
@@ -162,6 +170,10 @@
       localStorage.setItem(LS_STYLE, JSON.stringify({ s: imgStyle, e: enhanceOn }));
       localStorage.setItem(LS_PROJECTS, JSON.stringify(projects));
       localStorage.setItem(LS_RESEARCH, researchOn ? "1" : "0");
+      localStorage.setItem(LS_KB, JSON.stringify(kbDocs));
+      localStorage.setItem(LS_CPERSONAS, JSON.stringify(customPersonas));
+      localStorage.setItem(LS_REMINDERS, JSON.stringify(reminders));
+      localStorage.setItem(LS_CHAINS, JSON.stringify(chains));
     } catch (_) {}
   }
 
@@ -182,6 +194,10 @@
       try { memory = JSON.parse(localStorage.getItem(LS_MEMORY) || "[]") || []; } catch (_) { memory = []; }
       try { projects = JSON.parse(localStorage.getItem(LS_PROJECTS) || "[]") || []; } catch (_) { projects = []; }
       researchOn = localStorage.getItem(LS_RESEARCH) === "1";
+      try { kbDocs = JSON.parse(localStorage.getItem(LS_KB) || "[]") || []; } catch (_) { kbDocs = []; }
+      try { customPersonas = JSON.parse(localStorage.getItem(LS_CPERSONAS) || "[]") || []; } catch (_) { customPersonas = []; }
+      try { reminders = JSON.parse(localStorage.getItem(LS_REMINDERS) || "[]") || []; } catch (_) { reminders = []; }
+      try { chains = JSON.parse(localStorage.getItem(LS_CHAINS) || "[]") || []; } catch (_) { chains = []; }
       try {
         const st = JSON.parse(localStorage.getItem(LS_STYLE) || "null");
         if (st && st.s) imgStyle = st.s;
@@ -1144,6 +1160,624 @@
       save(); renderProjectBar(); renderProjectList(); renderHistory();
       toast("Project \"" + name + "\" created", "ok");
     });
+  }
+
+  /* ================= MEGA PACK 6: SEA AI STUDIO ================= */
+
+  /* ---------- Knowledge Base ---------- */
+  async function extractKbText(file) {
+    const name = file.name;
+    const ext = (name.split(".").pop() || "").toLowerCase();
+    if (["txt", "md", "markdown", "csv", "json", "html", "text", "tsv"].includes(ext) || (file.type || "").startsWith("text/")) {
+      if (file.size > 400 * 1024) throw new Error("Too large (max 400KB text)");
+      return await file.text();
+    }
+    if (ext === "docx" || ext === "doc") {
+      if (file.size > 2 * 1024 * 1024) throw new Error("DOCX too large (max 2MB)");
+      const buf = await file.arrayBuffer();
+      return await extractDocxText(buf);
+    }
+    if (ext === "pdf") {
+      if (file.size > 5 * 1024 * 1024) throw new Error("PDF too large (max 5MB)");
+      const buf = await file.arrayBuffer();
+      return await extractPdfText(buf);
+    }
+    throw new Error("Unsupported type ." + ext);
+  }
+
+  function renderKbList() {
+    const listEl = $("#kbList");
+    const empty = $("#kbEmpty");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+    if (empty) empty.classList.toggle("hidden", kbDocs.length > 0);
+    kbDocs.forEach((d) => {
+      const el = document.createElement("div");
+      el.className = "kb-item";
+      const kb = Math.max(1, Math.round((d.text || "").length / 1000));
+      el.innerHTML = `<div class="kb-main">
+          <div class="kb-name">${escapeHtml(d.name)}</div>
+          <div class="kb-meta">${kb}k chars · ${d.enabled ? "active" : "paused"}</div>
+        </div>
+        <button class="kb-tog${d.enabled ? " on" : ""}" title="Toggle">${d.enabled ? "ON" : "OFF"}</button>
+        <button class="kb-del" title="Remove"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>`;
+      const tog = el.querySelector(".kb-tog");
+      if (tog) tog.addEventListener("click", () => {
+        d.enabled = !d.enabled;
+        save(); renderKbList();
+        toast(d.enabled ? "Document active" : "Document paused", "ok");
+      });
+      const del = el.querySelector(".kb-del");
+      if (del) del.addEventListener("click", () => {
+        kbDocs = kbDocs.filter((x) => x.id !== d.id);
+        save(); renderKbList();
+        toast("Document removed", "ok");
+      });
+      listEl.appendChild(el);
+    });
+  }
+
+  async function kbAddFiles(files) {
+    let added = 0;
+    for (const f of Array.from(files || [])) {
+      try {
+        const text = await extractKbText(f);
+        if (!text || !text.trim()) throw new Error("empty");
+        // avoid dup names
+        kbDocs = kbDocs.filter((x) => x.name !== f.name);
+        kbDocs.unshift({ id: uid(), name: f.name, text: text.slice(0, 200000), enabled: true, addedAt: Date.now() });
+        added++;
+      } catch (e) {
+        toast(f.name + ": " + (e && e.message ? e.message : "read failed"), "err");
+      }
+    }
+    if (added) {
+      save(); renderKbList();
+      toast(added + " document" + (added > 1 ? "s" : "") + " added to Knowledge", "ok");
+    }
+  }
+
+  function kbChunks(text) {
+    const t = String(text || "").trim();
+    if (!t) return [];
+    const out = [];
+    const size = 900;
+    for (let i = 0; i < t.length; i += size - 100) out.push(t.slice(i, i + size));
+    return out.slice(0, 40);
+  }
+
+  function kbContext(query) {
+    try {
+      const active = kbDocs.filter((d) => d.enabled && d.text);
+      if (!active.length) return "";
+      const q = String(query || "").toLowerCase();
+      const words = q.split(/[^a-z0-9\u0600-\u06ff]+/i).filter((w) => w.length > 2).slice(0, 24);
+      if (!words.length) return "";
+      const scored = [];
+      active.forEach((d) => {
+        kbChunks(d.text).forEach((ch) => {
+          const low = ch.toLowerCase();
+          let score = 0;
+          words.forEach((w) => {
+            if (low.includes(w)) score++;
+          });
+          if (score > 0) scored.push({ score, ch, name: d.name });
+        });
+      });
+      scored.sort((a, b) => b.score - a.score);
+      const top = scored.slice(0, 3).filter((x) => x.score >= 2);
+      if (!top.length) return "";
+      return "\n\n--- KNOWLEDGE BASE (user documents) ---\n" +
+        top.map((x, i) => "[Doc " + (i + 1) + " · " + x.name + "]\n" + x.ch).join("\n\n") +
+        "\n---\nUse these excerpts when relevant. If none apply, ignore them.";
+    } catch (_) { return ""; }
+  }
+
+  /* ---------- Persona Studio ---------- */
+  function refreshPersonaOptions() {
+    if (!personaSelect) return;
+    const prev = personaSelect.value;
+    // remove old custom options
+    Array.from(personaSelect.options).forEach((o) => {
+      if (o.value.startsWith("custom:")) o.remove();
+    });
+    customPersonas.forEach((cp) => {
+      const o = document.createElement("option");
+      o.value = "custom:" + cp.id;
+      o.textContent = cp.name;
+      personaSelect.appendChild(o);
+    });
+    // restore selection if still valid
+    if (prev && Array.from(personaSelect.options).some((o) => o.value === prev)) {
+      personaSelect.value = prev;
+    } else if (prev && prev.startsWith("custom:")) {
+      personaSelect.value = "sea";
+    }
+  }
+
+  function renderCpList() {
+    const listEl = $("#cpList");
+    const empty = $("#cpEmpty");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+    if (empty) empty.classList.toggle("hidden", customPersonas.length > 0);
+    customPersonas.forEach((cp) => {
+      const el = document.createElement("div");
+      el.className = "kb-item";
+      el.innerHTML = `<div class="cp-badge">${escapeHtml((cp.name || "?").slice(0, 1).toUpperCase())}</div>
+        <div class="kb-main">
+          <div class="kb-name">${escapeHtml(cp.name)}</div>
+          <div class="kb-meta">${escapeHtml((cp.instructions || "").slice(0, 70))}${(cp.instructions || "").length > 70 ? "…" : ""}</div>
+        </div>
+        <button class="kb-tog" title="Use now">Use</button>
+        <button class="cp-del" title="Delete"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>`;
+      const use = el.querySelector(".kb-tog");
+      if (use) use.addEventListener("click", () => {
+        refreshPersonaOptions();
+        personaSelect.value = "custom:" + cp.id;
+        save();
+        toast("Persona → " + cp.name, "ok");
+      });
+      const del = el.querySelector(".cp-del");
+      if (del) del.addEventListener("click", () => {
+        customPersonas = customPersonas.filter((x) => x.id !== cp.id);
+        save(); refreshPersonaOptions(); renderCpList();
+        if (personaSelect.value === "custom:" + cp.id) personaSelect.value = "sea";
+        toast("Persona deleted", "ok");
+      });
+      listEl.appendChild(el);
+    });
+  }
+
+  function bindStudioUI() {
+    // tabs
+    const tabs = document.querySelectorAll(".studio-tabs .stab");
+    tabs.forEach((t) => {
+      t.addEventListener("click", () => {
+        tabs.forEach((x) => x.classList.remove("active"));
+        t.classList.add("active");
+        const id = t.getAttribute("data-tab");
+        document.querySelectorAll(".studio-tab").forEach((panel) => {
+          panel.classList.toggle("hidden", panel.id !== "tab-" + id);
+        });
+        if (id === "kb") renderKbList();
+        if (id === "persona") renderCpList();
+        if (id === "remind") renderRemList();
+        if (id === "chain") renderChainList();
+      });
+    });
+
+    // KB upload
+    const kbDrop = $("#kbDrop");
+    const kbInput = $("#kbInput");
+    if (kbDrop && kbInput) {
+      kbDrop.addEventListener("click", () => kbInput.click());
+      kbDrop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); kbInput.click(); } });
+      kbInput.addEventListener("change", () => {
+        if (kbInput.files && kbInput.files.length) kbAddFiles(kbInput.files);
+        kbInput.value = "";
+      });
+      kbDrop.addEventListener("dragover", (e) => { e.preventDefault(); kbDrop.style.borderColor = "var(--a1)"; });
+      kbDrop.addEventListener("dragleave", () => { kbDrop.style.borderColor = ""; });
+      kbDrop.addEventListener("drop", (e) => {
+        e.preventDefault();
+        kbDrop.style.borderColor = "";
+        if (e.dataTransfer && e.dataTransfer.files) kbAddFiles(e.dataTransfer.files);
+      });
+    }
+
+    // Persona create
+    const cpCreate = $("#cpCreateBtn");
+    if (cpCreate) cpCreate.addEventListener("click", () => {
+      const nameEl = $("#cpName");
+      const instrEl = $("#cpInstr");
+      const name = nameEl ? nameEl.value.trim().slice(0, 32) : "";
+      const instructions = instrEl ? instrEl.value.trim().slice(0, 600) : "";
+      if (!name) { toast("Persona name required", "err"); return; }
+      if (!instructions) { toast("Add instructions for the persona", "err"); return; }
+      customPersonas.push({ id: uid(), name, instructions });
+      if (nameEl) nameEl.value = "";
+      if (instrEl) instrEl.value = "";
+      save(); refreshPersonaOptions(); renderCpList();
+      toast("Persona \"" + name + "\" created — select it in top bar", "ok");
+    });
+
+    // Data analyzer
+    const dataAnalyze = $("#dataAnalyzeBtn");
+    if (dataAnalyze) dataAnalyze.addEventListener("click", () => analyzeCsv());
+    const dataFile = $("#dataFile");
+    if (dataFile) dataFile.addEventListener("change", async () => {
+      const f = dataFile.files && dataFile.files[0];
+      if (!f) return;
+      try {
+        const txt = await f.text();
+        const di = $("#dataInput");
+        if (di) di.value = txt;
+        analyzeCsv();
+      } catch (_) { toast("Could not read file", "err"); }
+      dataFile.value = "";
+    });
+    const dataAsk = $("#dataAskBtn");
+    if (dataAsk) dataAsk.addEventListener("click", () => {
+      const out = $("#dataOut");
+      if (!out || out.classList.contains("hidden")) return;
+      const summary = out.getAttribute("data-summary") || "";
+      if (!summary) return;
+      closeModal($("#studioModal"));
+      input.value = "Analyze this data and give 3 key insights:\n\n" + summary;
+      autoGrow();
+      sendMessage();
+    });
+
+    // Reminders
+    const remAdd = $("#remAddBtn");
+    if (remAdd) remAdd.addEventListener("click", () => addReminderFromUI());
+    const remInput = $("#remWhen");
+    if (remInput) remInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addReminderFromUI(); } });
+
+    // Chains
+    const chainSave = $("#chainSaveBtn");
+    if (chainSave) chainSave.addEventListener("click", () => {
+      const nameEl = $("#chainName");
+      const stepsEl = $("#chainSteps");
+      const name = nameEl ? nameEl.value.trim().slice(0, 40) : "";
+      const raw = stepsEl ? stepsEl.value : "";
+      const steps = raw.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+        const m = l.match(/^(?:step\s*\d+\s*[:.\-]\s*)?([\s\S]+)$/i);
+        return { template: (m ? m[1] : l).slice(0, 500) };
+      }).filter((x) => x.template);
+      if (!name) { toast("Chain name required", "err"); return; }
+      if (!steps.length) { toast("Add at least one step (one per line)", "err"); return; }
+      chains.push({ id: uid(), name, steps });
+      if (nameEl) nameEl.value = "";
+      if (stepsEl) stepsEl.value = "";
+      save(); renderChainList();
+      toast("Chain saved — click Run", "ok");
+    });
+  }
+
+  /* ---------- Data Analyzer ---------- */
+  function parseCsv(text) {
+    const lines = String(text || "").trim().split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) throw new Error("Need header + at least 1 data row");
+    const delim = (lines[0].match(/\t/g) || []).length > (lines[0].match(/,/g) || []).length ? "\t" : ",";
+    const split = (line) => {
+      const out = [];
+      let cur = "", inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (c === '"') { inQ = !inQ; continue; }
+        if (c === delim && !inQ) { out.push(cur.trim()); cur = ""; continue; }
+        cur += c;
+      }
+      out.push(cur.trim());
+      return out;
+    };
+    const headers = split(lines[0]).map((h, i) => h || ("col" + (i + 1)));
+    const rows = lines.slice(1).map(split);
+    return { headers, rows };
+  }
+
+  function analyzeCsv() {
+    const di = $("#dataInput");
+    const out = $("#dataOut");
+    if (!di || !out) return;
+    try {
+      const { headers, rows } = parseCsv(di.value);
+      if (!rows.length) throw new Error("No data rows");
+      const colCount = headers.length;
+      // classify columns
+      const cols = headers.map((h, ci) => {
+        const vals = rows.map((r) => r[ci]).filter((v) => v !== undefined && v !== "");
+        const nums = vals.map((v) => Number(String(v).replace(/[,%\s]/g, ""))).filter((n) => !isNaN(n) && String(v0(vals)) !== "");
+        const numeric = vals.length > 0 && nums.length >= vals.length * 0.7 && vals.every((v) => v !== "" && !isNaN(Number(String(v).replace(/[,%\s]/g, ""))));
+        function v0(a) { return a[0]; }
+        return { name: h, vals, nums: vals.map((v) => Number(String(v).replace(/[,%\s]/g, ""))).filter((n) => !isNaN(n)), numeric };
+      });
+      const numCols = cols.filter((c) => c.numeric && c.nums.length >= 2);
+      const catCols = cols.filter((c) => !c.numeric && c.vals.length >= 1);
+
+      // stats HTML
+      let html = `<div class="data-stats">
+        <div class="dstat"><div class="dk">Rows</div><div class="dv">${rows.length}</div></div>
+        <div class="dstat"><div class="dk">Columns</div><div class="dv">${colCount}</div></div>
+        <div class="dstat"><div class="dk">Numeric</div><div class="dv">${numCols.length}</div></div>
+        <div class="dstat"><div class="dk">Text</div><div class="dv">${catCols.length}</div></div>
+      </div>`;
+
+      // numeric column stats + bars
+      if (numCols.length) {
+        html += '<div class="data-cols">';
+        numCols.slice(0, 6).forEach((c) => {
+          const sorted = c.nums.slice().sort((a, b) => a - b);
+          const sum = c.nums.reduce((a, b) => a + b, 0);
+          const mean = sum / c.nums.length;
+          const median = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+          const min = sorted[0], max = sorted[sorted.length - 1];
+          // top value bars (distribution buckets)
+          const buckets = {};
+          c.nums.forEach((n) => { const k = String(n); buckets[k] = (buckets[k] || 0) + 1; });
+          const top = Object.entries(buckets).sort((a, b) => b[1] - a[1]).slice(0, 6);
+          const maxB = Math.max(...top.map((t) => t[1]), 1);
+          html += `<div class="dcol">
+            <h5>${escapeHtml(c.name)}</h5>
+            <div class="dmeta">mean <b>${round2(mean)}</b> · median <b>${round2(median)}</b> · min <b>${round2(min)}</b> · max <b>${round2(max)}</b> · sum <b>${round2(sum)}</b></div>
+            ${top.map(([k, v]) => `<div class="dbar-row"><span class="dl">${escapeHtml(k.slice(0, 12))}</span><div class="dtrack"><div class="dfill" style="width:${Math.round((v / maxB) * 100)}%"></div></div><span class="dv">${v}</span></div>`).join("")}
+          </div>`;
+        });
+        html += "</div>";
+      }
+
+      // categorical top values
+      if (catCols.length && !numCols.length) {
+        html += '<div class="data-cols">';
+        catCols.slice(0, 4).forEach((c) => {
+          const buckets = {};
+          c.vals.forEach((v) => { buckets[v] = (buckets[v] || 0) + 1; });
+          const top = Object.entries(buckets).sort((a, b) => b[1] - a[1]).slice(0, 6);
+          const maxB = Math.max(...top.map((t) => t[1]), 1);
+          html += `<div class="dcol"><h5>${escapeHtml(c.name)}</h5>
+            ${top.map(([k, v]) => `<div class="dbar-row"><span class="dl">${escapeHtml(String(k).slice(0, 12))}</span><div class="dtrack"><div class="dfill" style="width:${Math.round((v / maxB) * 100)}%"></div></div><span class="dv">${v}</span></div>`).join("")}
+          </div>`;
+        });
+        html += "</div>";
+      }
+
+      // sample table
+      html += '<div class="data-table-wrap"><table class="data-table"><thead><tr>' +
+        headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("") +
+        "</tr></thead><tbody>" +
+        rows.slice(0, 8).map((r) => "<tr>" + headers.map((_, i) => `<td>${escapeHtml(r[i] || "")}</td>`).join("") + "</tr>").join("") +
+        "</tbody></table></div>";
+
+      out.innerHTML = html;
+      out.classList.remove("hidden");
+      out.setAttribute("data-summary", buildDataSummary(headers, rows, numCols));
+      const askBtn = $("#dataAskBtn");
+      if (askBtn) askBtn.classList.remove("hidden");
+      toast("Analyzed " + rows.length + " rows", "ok");
+    } catch (e) {
+      toast(e && e.message ? e.message : "Could not parse CSV", "err");
+    }
+  }
+
+  function round2(n) { return Math.round(n * 100) / 100; }
+
+  function buildDataSummary(headers, rows, numCols) {
+    let s = "CSV data (" + rows.length + " rows, " + headers.length + " columns)\n";
+    s += "Columns: " + headers.join(", ") + "\n";
+    numCols.slice(0, 5).forEach((c) => {
+      const sum = c.nums.reduce((a, b) => a + b, 0);
+      s += c.name + ": mean=" + round2(sum / c.nums.length) + ", min=" + Math.min(...c.nums) + ", max=" + Math.max(...c.nums) + "\n";
+    });
+    s += "First rows:\n" + rows.slice(0, 5).map((r) => r.join(",")).join("\n");
+    return s.slice(0, 2500);
+  }
+
+  /* ---------- Reminders ---------- */
+  function parseWhen(str) {
+    const t = String(str || "").trim().toLowerCase();
+    if (!t) return null;
+    const now = Date.now();
+    let m;
+    // in N minutes/hours/days
+    m = t.match(/in\s+(\d{1,4})\s*(m|min|mins|minutes?|h|hrs?|hours?|d|days?)\b/i);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      const u = m[2].toLowerCase();
+      let ms = n * 60000;
+      if (u.startsWith("h")) ms = n * 3600000;
+      else if (u.startsWith("d")) ms = n * 86400000;
+      return now + ms;
+    }
+    // at 7pm / at 19:30
+    m = t.match(/(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/);
+    if (m && !/in\s+/i.test(t)) {
+      let hh = parseInt(m[1], 10);
+      const mm = m[2] ? parseInt(m[2], 10) : 0;
+      const ap = m[3];
+      if (ap === "pm" && hh < 12) hh += 12;
+      if (ap === "am" && hh === 12) hh = 0;
+      const d = new Date(now);
+      d.setHours(hh, mm, 0, 0);
+      if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+      return d.getTime();
+    }
+    // tomorrow morning-ish
+    if (/tomorrow/.test(t)) {
+      const d = new Date(now);
+      d.setDate(d.getDate() + 1);
+      const hm = t.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+      if (hm) {
+        let hh = parseInt(hm[1], 10);
+        const mm = hm[2] ? parseInt(hm[2], 10) : 9;
+        const ap = hm[3];
+        if (ap === "pm" && hh < 12) hh += 12;
+        if (ap === "am" && hh === 12) hh = 0;
+        d.setHours(hh, mm, 0, 0);
+      } else d.setHours(9, 0, 0, 0);
+      return d.getTime();
+    }
+    return null;
+  }
+
+  function addReminder(text, dueAt) {
+    if (!text || !dueAt) return null;
+    const r = { id: uid(), text: String(text).slice(0, 200), dueAt: Number(dueAt), done: false, createdAt: Date.now() };
+    reminders.unshift(r);
+    reminders = reminders.slice(0, 50);
+    save();
+    return r;
+  }
+
+  function addReminderFromUI() {
+    const textEl = $("#remInput");
+    const whenEl = $("#remWhen");
+    const text = textEl ? textEl.value.trim() : "";
+    const when = whenEl ? whenEl.value.trim() : "";
+    if (!text) { toast("What should I remind you?", "err"); return; }
+    const due = parseWhen(when);
+    if (!due) { toast("Could not understand time — try 'in 20 minutes' or 'at 7pm'", "err"); return; }
+    addReminder(text, due);
+    if (textEl) textEl.value = "";
+    if (whenEl) whenEl.value = "";
+    renderRemList();
+    toast("Reminder set — I'll notify you", "ok");
+  }
+
+  function fmtWhen(ts) {
+    const diff = ts - Date.now();
+    if (diff <= 0) return "due now";
+    const mins = Math.round(diff / 60000);
+    if (mins < 60) return "in " + mins + "m";
+    const hrs = Math.round(mins / 60);
+    if (hrs < 24) return "in " + hrs + "h";
+    return "in " + Math.round(hrs / 24) + "d";
+  }
+
+  function renderRemList() {
+    const listEl = $("#remList");
+    const empty = $("#remEmpty");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+    const pending = reminders.filter((r) => !r.done);
+    if (empty) empty.classList.toggle("hidden", reminders.length > 0);
+    reminders.forEach((r) => {
+      const el = document.createElement("div");
+      el.className = "kb-item" + (r.done ? " done" : "");
+      el.innerHTML = `<button class="rem-check${r.done ? " on" : ""}" title="Toggle done">${r.done ? "✓" : ""}</button>
+        <div class="kb-main">
+          <div class="kb-name">${escapeHtml(r.text)}</div>
+          <div class="kb-meta rem-when">${r.done ? "done" : (r.dueAt <= Date.now() ? "overdue · " : "") + new Date(r.dueAt).toLocaleString() + " · " + fmtWhen(r.dueAt)}</div>
+        </div>
+        <button class="rem-del" title="Delete"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>`;
+      const chk = el.querySelector(".rem-check");
+      if (chk) chk.addEventListener("click", () => {
+        r.done = !r.done;
+        save(); renderRemList();
+      });
+      const del = el.querySelector(".rem-del");
+      if (del) del.addEventListener("click", () => {
+        reminders = reminders.filter((x) => x.id !== r.id);
+        save(); renderRemList();
+      });
+      listEl.appendChild(el);
+    });
+    if (pending.length) { /* silent */ }
+  }
+
+  function tickReminders() {
+    try {
+      let fired = false;
+      reminders.forEach((r) => {
+        if (!r.done && r.dueAt <= Date.now()) {
+          r.done = true;
+          fired = true;
+          toast("⏰ Reminder: " + r.text, "ok");
+          notifyReply("SEA AI Reminder", r.text);
+        }
+      });
+      if (fired) {
+        save();
+        if ($("#remList") && !$("#remList").closest(".hidden")) renderRemList();
+      }
+    } catch (_) {}
+  }
+
+  // smart detect in sendMessage: "remind me ... in X" / "at Y"
+  function trySmartReminder(text) {
+    const t = String(text || "").trim();
+    if (!/\bremind\s+me\b/i.test(t)) return false;
+    const m = t.match(/remind\s+me\s+(?:to\s+)?(.+?)\s+(?:in|at|by)\s+(.+)$/i);
+    if (!m) return false;
+    const due = parseWhen(m[2]);
+    if (!due || due < Date.now() + 30000) return false;
+    addReminder(m[1], due);
+    renderRemList();
+    toast("⏰ Reminder set: " + m[1].slice(0, 40) + " · " + fmtWhen(due), "ok");
+    notifyReply("Reminder set", m[1] + " — " + fmtWhen(due));
+    return true; // caller should NOT send to AI
+  }
+
+  /* ---------- Prompt Chains ---------- */
+  function renderChainList() {
+    const listEl = $("#chainList");
+    const empty = $("#chainEmpty");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+    if (empty) empty.classList.toggle("hidden", chains.length > 0);
+    chains.forEach((ch) => {
+      const el = document.createElement("div");
+      el.className = "kb-item";
+      el.innerHTML = `<div class="kb-main">
+          <div class="kb-name">${escapeHtml(ch.name)}</div>
+          <div class="kb-meta">${ch.steps.length} step${ch.steps.length === 1 ? "" : "s"} · ${escapeHtml(ch.steps[0].template.slice(0, 40))}…</div>
+        </div>
+        <button class="ch-go">▶ Run</button>
+        <button class="ch-del" title="Delete"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>`;
+      const go = el.querySelector(".ch-go");
+      if (go) go.addEventListener("click", (e) => {
+        e.stopPropagation();
+        runChain(ch);
+      });
+      const del = el.querySelector(".ch-del");
+      if (del) del.addEventListener("click", (e) => {
+        e.stopPropagation();
+        chains = chains.filter((x) => x.id !== ch.id);
+        save(); renderChainList();
+        toast("Chain deleted", "ok");
+      });
+      listEl.appendChild(el);
+    });
+  }
+
+  async function runChain(chain) {
+    if (streaming) { toast("Wait for reply to finish first", "err"); return; }
+    const inputText = window.prompt("Chain input for \"" + chain.name + "\":", "");
+    if (inputText === null) return;
+    const out = $("#chainRunOut");
+    if (!out) return;
+    out.classList.remove("hidden");
+    let prev = inputText;
+    out.innerHTML = `<div class="chain-step"><div class="cs-label">Input</div><div class="cs-body">${escapeHtml(inputText || "(empty)")}</div></div>` +
+      chain.steps.map((st, i) => `<div class="chain-step pending" id="chstep-${i}"><div class="cs-label">Step ${i + 1}</div><div class="cs-body">Running…</div></div>`).join("");
+    for (let i = 0; i < chain.steps.length; i++) {
+      const tpl = chain.steps[i].template;
+      const filled = tpl.replace(/\{\{input\}\}/g, inputText).replace(/\{\{prev\}\}/g, prev);
+      const stepEl = $("#chstep-" + i);
+      try {
+        const ans = await askAI([{ role: "user", content: filled }], []);
+        prev = String(ans || "").trim() || prev;
+        if (stepEl) {
+          stepEl.classList.remove("pending");
+          const body = stepEl.querySelector(".cs-body");
+          if (body) body.textContent = prev.slice(0, 4000);
+        }
+      } catch (e) {
+        if (stepEl) {
+          stepEl.classList.remove("pending");
+          const body = stepEl.querySelector(".cs-body");
+          if (body) body.textContent = "Error: " + (e && e.message ? e.message : "failed");
+        }
+        break;
+      }
+    }
+    // final: offer insert into chat
+    const acts = document.createElement("div");
+    acts.className = "ch-acts";
+    const useBtn = document.createElement("button");
+    useBtn.className = "btn-grad";
+    useBtn.textContent = "Insert final result into chat";
+    useBtn.addEventListener("click", () => {
+      input.value = prev;
+      autoGrow();
+      closeModal($("#studioModal"));
+      input.focus();
+      toast("Result inserted — press Enter to send", "ok");
+    });
+    acts.appendChild(useBtn);
+    out.appendChild(acts);
+    toast("Chain finished (" + chain.steps.length + " steps)", "ok");
   }
 
   /* ---------- IMAGE STYLES + PROMPT ENHANCER ---------- */
@@ -3184,6 +3818,11 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>', label: "Projects manager", hint: "", run: () => { closeSidebar(); openProjectsManager(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 0 0-3 3v1a3 3 0 0 0-3 3c0 1.5 1 2.5 2 3v1a3 3 0 0 0 3 3h0a3 3 0 0 0 3-3v-1c1-.5 2-1.5 2-3a3 3 0 0 0-3-3V8a3 3 0 0 0-3-3z"/></svg>', label: "Memory manager", hint: "", run: () => { closeSidebar(); openMemoryManager(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg>', label: "Keyboard shortcuts", hint: "Ctrl+/", run: () => openModal($("#shortcutsModal")) },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>', label: "Open SEA AI Studio (Knowledge / Personas / Data / Reminders / Chains)", hint: "", run: () => { closeSidebar(); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>', label: "Add document to Knowledge Base", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="kb"]'); if (t) t.click(); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>', label: "Create custom persona", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="persona"]'); if (t) t.click(); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg>', label: "Reminders", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="remind"]'); if (t) t.click(); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', label: "Prompt chains", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="chain"]'); if (t) t.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>', label: webOn ? "Turn OFF live web search" : "Turn ON live web search", hint: "Ctrl+Shift+W", run: () => setWeb(!webOn) },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>', label: ttsOn ? "Turn OFF AI voice" : "Turn ON AI voice", hint: "Ctrl+Shift+V", run: () => setTts(!ttsOn) },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>', label: "Start voice call", hint: "", run: () => startCall() },
@@ -3386,8 +4025,21 @@ print("POWERED BY SEA")`,
 
   async function askAI(history, webSources, opts) {
     abortCtrl = new AbortController();
-    let sys = PERSONAS[personaSelect.value] || SYSTEM_PROMPT;
+    // MEGA PACK 6: custom persona support
+    let sys;
+    const pv = personaSelect ? personaSelect.value : "sea";
+    if (pv && pv.startsWith("custom:")) {
+      const cp = customPersonas.find((x) => "custom:" + x.id === pv);
+      sys = SYSTEM_PROMPT + (cp && cp.instructions ? "\n\n[Custom persona \"" + cp.name + "\" — follow these instructions always:]\n" + String(cp.instructions).slice(0, 600) : "");
+    } else {
+      sys = PERSONAS[pv] || SYSTEM_PROMPT;
+    }
     sys += memoryContext();
+    // MEGA PACK 6: knowledge base injection (top chunks for this question)
+    try {
+      const lastUser = [...history].reverse().find((m) => m.role === "user" && typeof m.content === "string");
+      if (lastUser) sys += kbContext(lastUser.content);
+    } catch (_) {}
     try {
       const cc = currentChat();
       if (cc && cc.instructions) sys += "\n\n[This chat's custom instructions — always follow:]\n" + String(cc.instructions).slice(0, 500);
@@ -3532,6 +4184,8 @@ print("POWERED BY SEA")`,
       // clear follow-up chips from previous reply
       const srow0 = document.getElementById("suggestRow");
       if (srow0) srow0.classList.add("hidden");
+      // MEGA PACK 6: smart reminder — "remind me X in Y" → set reminder, skip AI
+      try { if (trySmartReminder(text)) { input.value = ""; autoGrow(); return; } } catch (_) {}
     }
     const c = currentChat();
     if (!c) return;
@@ -4438,6 +5092,12 @@ print("POWERED BY SEA")`,
   if (memoryBtn) memoryBtn.addEventListener("click", () => { closeSidebar(); openMemoryManager(); });
   const projectsBtn = $("#projectsBtn");
   if (projectsBtn) projectsBtn.addEventListener("click", () => { closeSidebar(); openProjectsManager(); });
+  const studioBtn = $("#studioBtn");
+  if (studioBtn) studioBtn.addEventListener("click", () => {
+    closeSidebar();
+    try { renderKbList(); } catch (_) {}
+    openModal($("#studioModal"));
+  });
 
   // Delegated backup: msg action buttons (works even if per-node bind missed)
   messagesEl.addEventListener("click", (e) => {
@@ -4542,6 +5202,12 @@ print("POWERED BY SEA")`,
   renderHistory();
   renderMessages();
   try { const fb = document.getElementById("folderBar"); if (fb) renderFolderBar(); } catch (_) {}
+  try { refreshPersonaOptions(); } catch (_) {}
+  try { renderKbList(); } catch (_) {}
+  try { renderRemList(); } catch (_) {}
+  try { renderChainList(); } catch (_) {}
+  try { renderCpList(); } catch (_) {}
+  try { setInterval(tickReminders, 20000); } catch (_) {}
   // ChatGPT-style sidebar: restore collapse preference (desktop only)
   try {
     if (!isMobileNav() && localStorage.getItem("sea_ai_sb") === "0") {
@@ -4576,6 +5242,7 @@ print("POWERED BY SEA")`,
   try { bindCanvasUI(); } catch (_) {}
   try { bindMemoryUI(); } catch (_) {}
   try { bindProjectUI(); } catch (_) {}
+  try { bindStudioUI(); } catch (_) {}
   try {
     const rb = $("#researchBtn");
     if (rb) {
