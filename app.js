@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-43";
+  const SEA_BUILD = "20261205-44";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1719,12 +1719,13 @@
   }
 
   /* ---------- Two-stage UI morph: Normal → Ghost → Ultra (v40) ---------- */
-  const MORPH_NAMES = ["Normal UI", "👻 Ghost Glass", "🌊 Deep Ocean"];
+  const MORPH_NAMES = ["Normal UI", "👻 Ghost Glass", "🌊 Deep Ocean", "🎨 Custom Studio"];
   function applyMorph(level, silent) {
-    uiMorph = ((level % 3) + 3) % 3;
+    uiMorph = ((level % 4) + 4) % 4;
     const b = document.body;
-    b.classList.toggle("theme-ghost", uiMorph >= 1);
-    b.classList.toggle("theme-ocean", uiMorph >= 2);
+    b.classList.toggle("theme-ghost", uiMorph >= 1 && uiMorph <= 2);
+    b.classList.toggle("theme-ocean", uiMorph === 2);
+    b.classList.toggle("theme-custom", uiMorph === 3);
     // floating energy orbs (ultra only)
     try {
       let orbs = document.getElementById("morphOrbs");
@@ -1737,6 +1738,15 @@
           b.appendChild(orbs);
         }
       } else if (orbs) orbs.remove();
+    } catch (_) {}
+    // custom studio panel
+    try {
+      const cp = document.getElementById("customPanel");
+      if (cp) {
+        const on = uiMorph === 3;
+        cp.classList.toggle("hidden", !on);
+        cp.setAttribute("aria-hidden", String(!on));
+      }
     } catch (_) {}
     // buttons
     try {
@@ -1752,6 +1762,98 @@
     if (!silent) toast("UI Transform → " + MORPH_NAMES[uiMorph], uiMorph === 0 ? "" : "ok");
   }
   function cycleMorph() { applyMorph(uiMorph + 1); }
+
+  /* ---------- Custom Studio engine (v44) ---------- */
+  const CP_DEFAULTS = { sb: 270, scale: 100, topbar: 54, hideSb: false, hideFt: false, hideTb: false, bg: "aurora" };
+  let cpState = Object.assign({}, CP_DEFAULTS);
+  function cpApply() {
+    const b = document.body;
+    b.style.setProperty("--cp-sidebar-w", cpState.sb + "px");
+    b.style.setProperty("--cp-scale", String(cpState.scale / 100));
+    b.style.setProperty("--cp-topbar-h", cpState.topbar + "px");
+    b.classList.toggle("sb-collapsed", !!cpState.hideSb);
+    b.classList.toggle("hb-hidden", !!cpState.hideFt);
+    b.classList.toggle("ht-hidden", !!cpState.hideTb);
+    b.setAttribute("data-cpbg", cpState.bg || "aurora");
+    try {
+      const sl = $("#cpSidebar"); if (sl) sl.value = cpState.sb;
+      const sc = $("#cpScale"); if (sc) sc.value = cpState.scale;
+      const sv = $("#cpScaleVal"); if (sv) sv.textContent = cpState.scale + "%";
+      const tb = $("#cpTopbar"); if (tb) tb.value = cpState.topbar;
+      const b1 = $("#cpToggleSidebar"); if (b1) { b1.textContent = cpState.hideSb ? "Show sidebar" : "Hide sidebar"; b1.classList.toggle("on", !!cpState.hideSb); }
+      const b2 = $("#cpToggleFooter"); if (b2) { b2.textContent = cpState.hideFt ? "Show footer" : "Hide footer"; b2.classList.toggle("on", !!cpState.hideFt); }
+      const b3 = $("#cpToggleTopbar"); if (b3) { b3.textContent = cpState.hideTb ? "Show topbar" : "Hide topbar"; b3.classList.toggle("on", !!cpState.hideTb); }
+      document.querySelectorAll("#cpBgs .cp-bg").forEach((el) => {
+        el.classList.toggle("active", (el.dataset.bg || "aurora") === (cpState.bg || "aurora"));
+      });
+    } catch (_) {}
+    try { localStorage.setItem("sea_ai_custom_v1", JSON.stringify(cpState)); } catch (_) {}
+  }
+  function cpLoad() {
+    try {
+      const raw = localStorage.getItem("sea_ai_custom_v1");
+      if (raw) cpState = Object.assign({}, CP_DEFAULTS, JSON.parse(raw));
+    } catch (_) {}
+    cpApply();
+  }
+  function bindCustomStudio() {
+    const bindR = (id, key, after) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener("input", () => {
+        cpState[key] = parseInt(el.value, 10);
+        cpApply();
+        if (after) after();
+      });
+    };
+    bindR("#cpSidebar", "sb");
+    bindR("#cpScale", "scale", () => {
+      const sv = $("#cpScaleVal");
+      if (sv) sv.textContent = cpState.scale + "%";
+    });
+    bindR("#cpTopbar", "topbar");
+    const tS = $("#cpToggleSidebar");
+    if (tS) tS.addEventListener("click", () => { cpState.hideSb = !cpState.hideSb; cpApply(); });
+    const tF = $("#cpToggleFooter");
+    if (tF) tF.addEventListener("click", () => { cpState.hideFt = !cpState.hideFt; cpApply(); });
+    const tT = $("#cpToggleTopbar");
+    if (tT) tT.addEventListener("click", () => { cpState.hideTb = !cpState.hideTb; cpApply(); });
+    const bgs = $("#cpBgs");
+    if (bgs) bgs.addEventListener("click", (e) => {
+      const btn = e.target.closest(".cp-bg");
+      if (!btn) return;
+      cpState.bg = btn.dataset.bg || "aurora";
+      cpApply();
+    });
+    const close = $("#customClose");
+    if (close) close.addEventListener("click", () => applyMorph(0));
+    // drag sidebar edge to resize
+    try {
+      const sb = $("#sidebar");
+      if (sb) {
+        let dragging = false, startX = 0, startW = 270;
+        sb.addEventListener("pointerdown", (e) => {
+          if (uiMorph !== 3) return;
+          const rect = sb.getBoundingClientRect();
+          if (e.clientX < rect.right - 12) return; // only near right edge
+          dragging = true;
+          startX = e.clientX;
+          startW = sb.offsetWidth;
+          sb.setPointerCapture(e.pointerId);
+          e.preventDefault();
+        });
+        sb.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          const w = Math.max(0, Math.min(420, startW + (e.clientX - startX)));
+          cpState.sb = w;
+          cpApply();
+        });
+        sb.addEventListener("pointerup", () => { dragging = false; });
+        sb.addEventListener("pointercancel", () => { dragging = false; });
+      }
+    } catch (_) {}
+    cpLoad();
+  }
 
   /* ---------- Mega Pack 7 binds: agent / url / magic / tools ---------- */
   (function bindMega7() {
@@ -1785,11 +1887,12 @@
       } catch (_) {}
       cycleMorph();
     });
-    // restore persisted morph
+    // restore persisted morph (0..3)
     try {
       const saved = parseInt(localStorage.getItem("sea_ai_morph_v1") || "0", 10);
-      if (saved >= 1 && saved <= 2) applyMorph(saved, true);
+      if (saved >= 1 && saved <= 3) applyMorph(saved, true);
     } catch (_) {}
+    bindCustomStudio();
     try { if (localStorage.getItem("sea_ai_hud_v1") === "1") { hudOn = false; setHud(true); } } catch (_) {}
     document.addEventListener("keydown", (e) => {
       if (e.ctrlKey && e.shiftKey && (e.key === "A" || e.key === "a") && !(e.target && e.target.closest && e.target.closest(".cmdk-input"))) {
