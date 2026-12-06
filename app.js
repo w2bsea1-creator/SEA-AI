@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-28";
+  const SEA_BUILD = "20261205-29";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -3283,6 +3283,7 @@
   function enterApp(withVoice = true) {
     splash.classList.add("hide");
     splash.setAttribute("aria-hidden", "true");
+    try { sessionStorage.setItem("sea_ai_splash", "1"); } catch (_) {}
     if (withVoice) speakWelcome();
     setTimeout(() => input.focus(), 400);
   }
@@ -4547,17 +4548,25 @@ print("POWERED BY SEA")`,
   enterBtn.addEventListener("click", (e) => { e.stopPropagation(); enterApp(true); });
   splash.addEventListener("click", () => { if (!welcomed) { speakWelcome(); } enterApp(false); });
 
-  // If user doesn't tap, auto-enter after 3.2s and speak anyway
-  setTimeout(() => {
-    if (!splash.classList.contains("hide")) enterApp(true);
-  }, 3200);
+  // Splash already skipped this session (return from download/about) → do NOT replay
+  const splashActive = !splash.classList.contains("hide");
 
-  // First interaction anywhere also triggers voice (mobile autoplay safety)
-  const firstTouch = () => {
-    if (!welcomed) speakWelcome();
-    window.removeEventListener("pointerdown", firstTouch);
-  };
-  window.addEventListener("pointerdown", firstTouch);
+  if (splashActive) {
+    // If user doesn't tap, auto-enter after 3.2s and speak anyway
+    setTimeout(() => {
+      if (!splash.classList.contains("hide")) enterApp(true);
+    }, 3200);
+
+    // First interaction anywhere also triggers voice (mobile autoplay safety)
+    const firstTouch = () => {
+      if (!welcomed) speakWelcome();
+      window.removeEventListener("pointerdown", firstTouch);
+    };
+    window.addEventListener("pointerdown", firstTouch);
+  } else {
+    // Mark session as welcomed so replay-on-return never fires
+    try { sessionStorage.setItem("sea_ai_splash", "1"); } catch (_) {}
+  }
 
   menuBtn.addEventListener("click", toggleSidebar);
   menuBtn.title = "Toggle sidebar (Ctrl+B)";
