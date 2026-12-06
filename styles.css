@@ -3653,7 +3653,8 @@ body.theme-ghost.theme-ocean::after{
   color:#e9d5ff;
 }
 .cp-head strong{flex:1;font-size:13px;letter-spacing:.4px}
-.cp-body{padding:12px;display:flex;flex-direction:column;gap:10px;max-height:min(70vh,520px);overflow:auto}
+.cp-body{padding:12px;display:flex;flex-direction:column;gap:10px;max-height:min(72vh,560px);overflow-y:auto;overflow-x:hidden}
+.cp-body > *{flex:0 0 auto;}
 .cp-row{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
 .cp-row span{display:flex;justify-content:space-between;align-items:center}
 .cp-row em{font-style:normal;color:#a5f3fc;font-weight:600}
@@ -3820,7 +3821,9 @@ body.theme-custom #sidebar::after:hover{
 
 .cp-el-list{
   display:flex;flex-direction:column;gap:4px;
-  max-height:150px;overflow:auto;
+  flex:0 0 auto;
+  min-height:96px;
+  max-height:170px;overflow-y:auto;overflow-x:hidden;
   padding:6px;border-radius:10px;
   background:rgba(0,0,0,.28);
   border:1px solid rgba(255,255,255,.08);
@@ -3844,6 +3847,7 @@ body.theme-custom #sidebar::after:hover{
 
 .cp-editor{
   display:flex;flex-direction:column;gap:9px;
+  flex:0 0 auto;
   padding:10px;border-radius:12px;
   background:rgba(34,211,238,.06);
   border:1px solid rgba(34,211,238,.3);

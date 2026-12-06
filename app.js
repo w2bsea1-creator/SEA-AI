@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-45";
+  const SEA_BUILD = "20261205-46";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1982,8 +1982,10 @@
       });
     });
     const rst = cpEl("cpElReset");
-    if (rst) rst.addEventListener("click", () => {
-      if (!cpSel) return;
+    if (rst) rst.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!cpSel) { toast("Pick an element from the list first"); return; }
       delete cpState.els[cpSel];
       cpClearInline(cpSel);
       cpSelect(cpSel);
@@ -1991,39 +1993,36 @@
     });
   }
 
-  /* --- drag & drop on screen --- */
+  /* --- drag & drop on screen (click still works) --- */
   function cpBindDrag() {
-    // mark all targets
-    function mark() {
-      CP_ELEMENTS.forEach((e) => {
-        const el = cpEl(e.id);
-        if (el) el.setAttribute("data-cp-el", "");
-      });
-    }
-    mark();
+    CP_ELEMENTS.forEach((e) => {
+      const el = cpEl(e.id);
+      if (el) el.setAttribute("data-cp-el", "");
+    });
 
     document.addEventListener("pointerdown", (e) => {
       if (uiMorph !== 3) return;
       const t = e.target.closest("[data-cp-el]");
       if (!t) return;
-      // don't hijack panel itself
       if (e.target.closest(".custom-panel")) return;
       const id = t.id;
       if (!id) return;
       const rect = t.getBoundingClientRect();
+      // NO preventDefault — normal clicks must keep working
       cpDrag = { id, dx: e.clientX - rect.left, dy: e.clientY - rect.top, moved: false, sx: e.clientX, sy: e.clientY, el: t };
-      t.classList.add("cp-dragging");
-      try { t.setPointerCapture(e.pointerId); } catch (_) {}
-      // select it too
-      cpSelect(id);
-      e.preventDefault();
-    }, { passive: false });
+    }, { passive: true });
 
     document.addEventListener("pointermove", (e) => {
       if (!cpDrag) return;
       const d = Math.abs(e.clientX - cpDrag.sx) + Math.abs(e.clientY - cpDrag.sy);
-      if (d > 4) cpDrag.moved = true;
+      if (!cpDrag.moved && d > 6) {
+        cpDrag.moved = true;
+        cpDrag.el.classList.add("cp-dragging");
+        try { cpDrag.el.setPointerCapture(e.pointerId); } catch (_) {}
+        cpSelect(cpDrag.id);
+      }
       if (!cpDrag.moved) return;
+      e.preventDefault();
       const x = e.clientX - cpDrag.dx;
       const y = e.clientY - cpDrag.dy;
       const st = cpState.els[cpDrag.id] || (cpState.els[cpDrag.id] = {});
@@ -2031,19 +2030,23 @@
       st.y = Math.max(0, Math.min(window.innerHeight - 24, y));
       cpApplyOne(cpDrag.id);
       cpDrag.el.classList.add("cp-dragging");
-    }, { passive: true });
+    }, { passive: false });
 
-    document.addEventListener("pointerup", () => {
+    const endDrag = (allowClick) => {
       if (!cpDrag) return;
-      cpDrag.el.classList.remove("cp-dragging");
-      if (cpDrag.moved) toast("Placed — hit Apply & Save");
+      const { el, id, moved } = cpDrag;
+      el.classList.remove("cp-dragging");
       cpDrag = null;
-    });
-    document.addEventListener("pointercancel", () => {
-      if (!cpDrag) return;
-      cpDrag.el.classList.remove("cp-dragging");
-      cpDrag = null;
-    });
+      if (moved) {
+        const kill = (ev) => { ev.stopPropagation(); ev.preventDefault(); el.removeEventListener("click", kill, true); };
+        el.addEventListener("click", kill, true);
+        toast("Placed — hit Apply & Save");
+      } else if (allowClick) {
+        cpSelect(id);
+      }
+    };
+    document.addEventListener("pointerup", () => endDrag(true));
+    document.addEventListener("pointercancel", () => endDrag(false));
   }
 
   /* --- background upload --- */
@@ -2075,10 +2078,12 @@
       rd.readAsDataURL(f);
     });
     const clr = cpEl("cpBgClear");
-    if (clr) clr.addEventListener("click", () => {
+    if (clr) clr.addEventListener("click", (ev) => {
+      ev.stopPropagation();
       cpState.bgCustom = "";
       cpApplyBg();
       if (file) file.value = "";
+      toast("Custom photo removed");
     });
   }
 
@@ -2117,13 +2122,16 @@
     cpBindBg();
 
     const apply = cpEl("cpApply");
-    if (apply) apply.addEventListener("click", () => {
+    if (apply) apply.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
       const ok = cpSave();
       toast(ok ? "🎨 Custom theme applied & saved" : "Saved (without photo)");
       document.body.classList.remove("cp-editing");
     });
     const ra = cpEl("cpResetAll");
-    if (ra) ra.addEventListener("click", () => {
+    if (ra) ra.addEventListener("click", (ev) => {
+      ev.stopPropagation();
       cpState = JSON.parse(JSON.stringify(CP_DEFAULTS));
       CP_ELEMENTS.forEach((e) => cpClearInline(e.id));
       cpSel = null;
