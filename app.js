@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-31";
+  const SEA_BUILD = "20261205-32";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1211,6 +1211,37 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && menu.classList.contains("open")) { close(); tog.focus(); }
     });
+  })();
+
+  /* ---------- Mobile topbar: More drawer ---------- */
+  (function bindTopMore() {
+    const btn = document.getElementById("topMoreBtn");
+    const panel = document.getElementById("topMorePanel");
+    if (!btn || !panel) return;
+    const setOpen = (open) => {
+      panel.classList.toggle("open", open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setOpen(!panel.classList.contains("open"));
+    });
+    panel.addEventListener("click", (e) => {
+      if (e.target.closest(".icon-btn")) setOpen(false);
+    });
+    document.addEventListener("click", (e) => {
+      if (!panel.classList.contains("open")) return;
+      if (!e.target.closest("#topMorePanel") && !e.target.closest("#topMoreBtn")) setOpen(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && panel.classList.contains("open")) { setOpen(false); btn.focus(); }
+    });
+    // leaving mobile → force close + reset (desktop uses display:contents anyway)
+    try {
+      window.matchMedia("(max-width:900px)").addEventListener("change", (ev) => {
+        if (!ev.matches) setOpen(false);
+      });
+    } catch (_) {}
   })();
 
   /* ---------- Style bar toggle (composer button next to mic) ---------- */

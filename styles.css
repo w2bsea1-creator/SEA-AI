@@ -2888,3 +2888,138 @@ img.gen-media{background:linear-gradient(110deg,rgba(255,255,255,.04) 30%,rgba(2
   .model-pill{padding:4px 9px;font-size:11.5px}
   .model-pill .online{display:none}
 }
+
+
+/* ================= MOBILE: TOPBAR MORE DRAWER + NO H-OVERFLOW (v32) ================= */
+
+/* Desktop: panel is transparent wrapper (contents = clusters inline as before) */
+.top-more-panel{display:contents}
+.top-more-btn{display:none !important}
+
+/* Kill horizontal overflow everywhere */
+html{overflow-x:hidden;max-width:100%}
+body{overflow-x:hidden;max-width:100%}
+#main{overflow-x:hidden}
+#stage,#chat,#messages,#composerWrap{max-width:100%;overflow-x:hidden}
+#topbar{max-width:100%;box-sizing:border-box}
+#emptyState,.msg,.bubble,.chips,.chip{max-width:100%;box-sizing:border-box}
+.chips .chip{white-space:normal;text-align:left}
+#composer{max-width:100%;box-sizing:border-box}
+#input{min-width:0;box-sizing:border-box;width:100%}
+.model-pill{min-width:0;max-width:100%}
+.model-pill select{min-width:0;max-width:130px}
+img,svg{max-width:100%}
+pre{max-width:100%}
+#messages .msg{max-width:100%}
+
+@media (max-width:900px){
+  /* One button opens all topbar tools */
+  .top-more-btn{
+    display:flex !important;
+    width:34px;height:34px;border-radius:10px;
+    align-self:center;flex:0 0 auto;
+  }
+  .top-more-btn[aria-expanded="true"]{
+    background:color-mix(in srgb,var(--a1) 22%,transparent);
+    border-color:color-mix(in srgb,var(--a1) 55%,transparent);
+    color:#fff;
+    box-shadow:0 0 14px color-mix(in srgb,var(--a1) 35%,transparent);
+  }
+
+  /* Dropdown panel — anchored under topbar, full-bleed safe */
+  .top-more-panel{
+    display:none;
+    position:absolute;
+    top:calc(100% + 8px);
+    left:8px;right:8px;
+    z-index:70;
+    flex-direction:column;
+    gap:7px;
+    padding:10px;
+    background:rgba(12,15,30,.97);
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:16px;
+    box-shadow:0 20px 50px rgba(0,0,0,.5), 0 0 28px color-mix(in srgb,var(--a1) 18%,transparent);
+    backdrop-filter:blur(18px);
+    -webkit-backdrop-filter:blur(18px);
+    animation:msgIn .2s ease;
+    max-height:70vh;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  .top-more-panel.open{display:flex}
+
+  /* clusters stack full-width inside drawer */
+  .top-more-panel .tb-cluster{
+    margin-left:0 !important;
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(46px,1fr));
+    gap:6px;
+    padding:7px;
+    border-radius:13px;
+    width:100%;
+  }
+  .top-more-panel .tb-cluster .icon-btn{
+    width:100%;height:42px;
+    border-radius:11px;
+    border-color:rgba(255,255,255,.1);
+    background:rgba(255,255,255,.05);
+  }
+  .top-more-panel .tb-cluster .icon-btn svg{width:19px;height:19px}
+  .top-more-panel .tb-cluster[aria-label]::before{
+    content:attr(aria-label);
+    grid-column:1/-1;
+    font-size:9.5px;font-weight:800;letter-spacing:1.4px;
+    text-transform:uppercase;color:var(--muted);
+    opacity:.75;text-align:left;
+    padding:2px 4px 0;
+  }
+
+  /* topbar stays one slim row — no wrap, no h-scroll */
+  #topbar{
+    flex-wrap:nowrap;
+    overflow:visible;
+    gap:6px;
+    padding:6px 8px;
+  }
+  #topbar > *{min-width:0}
+  .topbar-brand{flex:0 1 auto;overflow:hidden}
+  .topbar-brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .model-pill{flex:0 1 auto;overflow:hidden}
+  .model-pill select{max-width:96px}
+  .model-pill .online{display:none}
+
+  /* chat/composer safe */
+  #chat{padding:14px 10px 4px}
+  #composerWrap{padding:6px 8px 0}
+  .style-bar{padding:3px 8px 0;overflow-x:auto;flex-wrap:nowrap;justify-content:flex-start;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .style-bar::-webkit-scrollbar{display:none}
+  .style-label{display:none}
+
+  /* empty hero fits */
+  #emptyState{padding:24px 14px 20px;margin:12px auto 20px}
+  .hero-title.chrome{letter-spacing:2px;font-size:clamp(22px,7vw,34px)}
+  .hero-crown svg{width:52px;height:30px}
+  .chips{gap:8px}
+  .chip{padding:11px 13px;font-size:13px}
+
+  /* modals/dropdowns never exceed viewport */
+  .modal-card,.studio-card,.cmdk-card{max-width:94vw;box-sizing:border-box}
+  #exportMenu{max-width:calc(100vw - 16px)}
+  #toolsMenu{left:6px;right:6px;max-height:55vh}
+}
+
+@media (max-width:420px){
+  .topbar-brand span{display:none}
+  .model-pill select{max-width:78px;font-size:11px}
+  .top-more-panel{left:6px;right:6px}
+  .top-more-panel .tb-cluster{grid-template-columns:repeat(4,1fr)}
+  #emptyState{padding:20px 12px 16px}
+  .hero-sub{font-size:13px}
+}
+@media (max-width:360px){
+  .top-more-panel .tb-cluster{grid-template-columns:repeat(3,1fr)}
+  #composer{padding:5px 5px 5px 10px}
+  #sendBtn{width:36px;height:36px;min-width:36px}
+  .composer-btn{width:34px;height:34px;min-width:34px}
+}

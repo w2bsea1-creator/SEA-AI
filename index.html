@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261205-31" />
+  <link rel="stylesheet" href="styles.css?v=20261205-32" />
 </head>
 <body>
 
@@ -208,6 +208,10 @@
           <input type="range" id="tempRange" min="0" max="100" value="70" aria-label="Creativity level">
           <span id="tempVal">70</span>
         </label>
+        <button id="topMoreBtn" class="icon-btn top-more-btn" aria-label="More tools" aria-expanded="false" aria-controls="topMorePanel" title="More tools">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>
+        </button>
+        <div id="topMorePanel" class="top-more-panel">
         <div class="tb-cluster" role="group" aria-label="Search & research">
           <button id="webBtn" class="icon-btn" title="Live web search: OFF" aria-label="Toggle live web search" aria-pressed="false">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
@@ -246,6 +250,7 @@
           <button id="clearBtn" class="icon-btn" title="Clear chat" aria-label="Clear chat">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
         </button>
+        </div>
         </div>
         <div id="exportMenu">
           <button data-fmt="md"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span>Export as Markdown (.md)</span></button>
@@ -706,7 +711,7 @@ console.log("POWERED BY SEA");</textarea>
   <script>
 /* Auto-reload once when app.js build changes (kills stale SW/HTTP cache) */
 (function () {
-  var BUILD = "20261205-31";
+  var BUILD = "20261205-32";
   try {
     var prev = localStorage.getItem("sea_build");
     if (prev && prev !== BUILD) {
@@ -718,7 +723,7 @@ console.log("POWERED BY SEA");</textarea>
   } catch (e) {}
 })();
 </script>
-<script src="app.js?v=20261205-31"></script>
+<script src="app.js?v=20261205-32"></script>
   <script>
     // PWA: register service worker
     if ("serviceWorker" in navigator) {
