@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-36";
+  const SEA_BUILD = "20261205-37";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -4682,14 +4682,18 @@ print("POWERED BY SEA")`,
 
   async function askAI(history, webSources, opts) {
     abortCtrl = new AbortController();
-    // ===== v35: hard 5-second answer deadline =====
-    const ANSWER_DEADLINE_MS = 5000;
+    // ===== v37: soft 5s (partial paint) + background complete + ultra retry (hard 12s) =====
+    const SOFT_MS = 5000;
+    const HARD_MS = 12000;
     const askT0 = Date.now();
-    let deadlineFired = false;
-    const deadlineTimer = setTimeout(() => {
-      deadlineFired = true;
+    let softFired = false;
+    let hardFired = false;
+    let partialShown = false;
+    const hardTimer = setTimeout(() => {
+      hardFired = true;
       try { abortCtrl.abort(); } catch (_) {}
-    }, ANSWER_DEADLINE_MS);
+    }, HARD_MS);
+    const _sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // MEGA PACK 6: custom persona support
     let sys;
     const pv = personaSelect ? personaSelect.value : "sea";
@@ -4755,15 +4759,51 @@ print("POWERED BY SEA")`,
     // Endpoints: same-origin proxy first (preview/Vercel), then direct (plain static hosts)
     const endpoints = ["/api/ask", "https://text.pollinations.ai/openai"];
     let lastErr = null;
-    // Buffered answer: never paint partial chunks — the full reply appears at once (v35)
-    let buffered = "";
-    const flushBuffered = () => {
-      if (buffered) { try { yieldCb(buffered, ""); } catch (_) {} }
+    // Live buffer: paints at soft 5s, keeps updating in background until complete
+    let full = "";
+    let think = "";
+    const paint = () => {
+      if (partialShown && full) { try { yieldCb(full, ""); } catch (_) {} }
+    };
+
+    // Ultra-fast retry: nothing arrived by 5s → strict <20 words, usually 1–2s
+    const ultraFastRetry = async () => {
+      const ultraMsgs = msgs.map((m) => ({ ...m }));
+      if (ultraMsgs[0] && ultraMsgs[0].role === "system") {
+        ultraMsgs[0] = {
+          role: "system",
+          content: String(ultraMsgs[0].content) +
+            "\n\nULTRA SPEED MODE (critical): Reply in UNDER 20 WORDS total. One or two short plain sentences. No markdown, no lists, no greeting.",
+        };
+      }
+      const ultraBody = { ...body, messages: ultraMsgs, stream: false };
+      for (const ep of endpoints) {
+        if (hardFired) break;
+        try {
+          const res = await fetch(ep, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(ultraBody),
+            signal: abortCtrl.signal,
+          });
+          if (!res.ok) continue;
+          const j = await res.json();
+          const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+          if (txt && txt.trim()) {
+            full = txt.trim();
+            partialShown = true;
+            return full;
+          }
+        } catch (e) {
+          if (e.name === "AbortError") break;
+        }
+      }
+      return null;
     };
 
     try {
     for (const endpoint of endpoints) {
-      if (deadlineFired) break;
+      if (hardFired) break;
       // ---- streaming attempt ----
       try {
         const res = await fetchWithRetry(endpoint, {
@@ -4775,11 +4815,44 @@ print("POWERED BY SEA")`,
         if (res.ok && res.body) {
           const reader = res.body.getReader();
           const dec = new TextDecoder();
-          let buf = "", full = "", think = "";
+          let buf = "";
+          let pendingRead = null;
           while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buf += dec.decode(value, { stream: true });
+            if (hardFired) break;
+            if (!pendingRead) pendingRead = reader.read();
+            const elapsed = Date.now() - askT0;
+            let result;
+            if (!softFired && elapsed < SOFT_MS) {
+              // race: next chunk vs soft 5s deadline
+              result = await Promise.race([
+                pendingRead,
+                _sleep(SOFT_MS - elapsed).then(() => ({ __soft: true })),
+              ]);
+            } else {
+              result = await pendingRead;
+            }
+
+            if (result && result.__soft) {
+              softFired = true;
+              if (full) {
+                // SOFT HIT with content → show partial NOW, keep streaming in background
+                partialShown = true;
+                try { yieldCb(full, ""); } catch (_) {}
+              } else {
+                // SOFT HIT with nothing → abort original, ultra-fast retry
+                try { reader.cancel(); } catch (_) {}
+                try { abortCtrl.abort(); } catch (_) {}
+                abortCtrl = new AbortController(); // fresh controller for retry
+                const ultra = await ultraFastRetry();
+                if (ultra) return ultra;
+                return "⏱️ SEA AI is taking longer than usual — please try again.";
+              }
+              continue; // pendingRead stays valid; next loop awaits it directly
+            }
+
+            pendingRead = null;
+            if (result.done) break;
+            buf += dec.decode(result.value, { stream: true });
             const parts = buf.split("\n");
             buf = parts.pop();
             for (const line of parts) {
@@ -4789,39 +4862,49 @@ print("POWERED BY SEA")`,
               if (data === "[DONE]") continue;
               try {
                 const j = JSON.parse(data);
-                const dj = j.choices?.[0]?.delta || {};
+                const dj = (j.choices && j.choices[0] && j.choices[0].delta) || {};
                 const delta =
                   dj.content ??
-                  j.choices?.[0]?.message?.content ?? "";
+                  (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) ??
+                  "";
                 if (dj.reasoning) think += dj.reasoning;
                 if (delta) full += delta;
-                // v35: buffer only — thinking bubble may update, answer paints once at the end
-                if (!full && think) { try { yieldCb("", think); } catch (_) {} }
+                if (partialShown) paint(); // background completion updates live
+                else if (!full && think) { try { yieldCb("", think); } catch (_) {} }
               } catch (_) {}
             }
           }
-          buffered = full;
+          // stream ended
           if (full) return full;
+          // stream ended with nothing → ultra-fast retry once
+          if (!partialShown && !full && !hardFired) {
+            abortCtrl = new AbortController();
+            const ultra = await ultraFastRetry();
+            if (ultra) return ultra;
+          }
         } else if (res.status === 404) {
           lastErr = new Error("proxy missing (404)");
-          continue; // endpoint doesn't exist → try next
+          continue;
         } else if (!res.ok) {
           lastErr = new Error("AI request failed (" + res.status + ")");
-          // rate limits (402/429) etc. — still try next endpoint
           continue;
         }
       } catch (e) {
         if (e.name === "AbortError") {
-          // 5s deadline (or user stop): return whatever full answer we already have
-          if (buffered) return buffered;
-          if (deadlineFired) return "⏱️ SEA AI took longer than 5 seconds for this one — please try again.";
+          if (full) return full; // hard cutoff — return whatever we have (partial ok)
+          if (!hardFired) {
+            abortCtrl = new AbortController();
+            const ultra = await ultraFastRetry();
+            if (ultra) return ultra;
+          }
+          if (hardFired) return full || "⏱️ SEA AI is taking longer than usual — please try again.";
           throw e;
         }
         lastErr = e;
-        continue; // network/CSP block → try next endpoint
+        continue;
       }
 
-      if (deadlineFired) break;
+      if (hardFired) break;
 
       // ---- non-streaming fallback for this endpoint ----
       try {
@@ -4833,28 +4916,36 @@ print("POWERED BY SEA")`,
         }, () => { try { yieldCb("", "⏳ Rate limited — retrying…"); } catch (_) {} });
         if (res2.ok) {
           const j = await res2.json();
-          const txt = j.choices?.[0]?.message?.content || "";
-          if (txt) { buffered = txt; return txt; }
+          const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+          if (txt) { full = txt; return txt; }
         } else {
           lastErr = new Error("AI request failed (" + res2.status + ")");
         }
       } catch (e) {
         if (e.name === "AbortError") {
-          if (buffered) return buffered;
-          if (deadlineFired) return "⏱️ SEA AI took longer than 5 seconds for this one — please try again.";
-          throw e;
+          if (full) return full;
+          if (!hardFired) {
+            abortCtrl = new AbortController();
+            const ultra = await ultraFastRetry();
+            if (ultra) return ultra;
+          }
+          return "⏱️ SEA AI is taking longer than usual — please try again.";
         }
         lastErr = e;
       }
     }
 
-    if (deadlineFired && buffered) return buffered;
-    if (deadlineFired) return "⏱️ SEA AI took longer than 5 seconds for this one — please try again.";
+    // Fell through all endpoints with nothing
+    if (full) return full;
+    if (!hardFired) {
+      abortCtrl = new AbortController();
+      const ultra = await ultraFastRetry();
+      if (ultra) return ultra;
+    }
     throw lastErr || new Error("All AI endpoints failed");
     } finally {
-      clearTimeout(deadlineTimer);
-      // final one-shot paint if anything was buffered but not returned via yieldCb
-      flushBuffered();
+      clearTimeout(hardTimer);
+      if (partialShown && full) { try { yieldCb(full, ""); } catch (_) {} }
     }
   }
 
