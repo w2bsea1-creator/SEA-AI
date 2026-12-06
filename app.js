@@ -48,6 +48,7 @@
   const promptList = $("#promptList");
   const promptEmpty = $("#promptEmpty");
   const codeModal = $("#codeModal");
+  const galleryModal = $("#galleryModal");
   const codeLang = $("#codeLang");
   const codeEditor = $("#codeEditor");
   const codeRunBtn = $("#codeRunBtn");
@@ -1498,6 +1499,7 @@
       search.value = "";
     }
     paint();
+    openModal(galleryModal);
   }
 
   function notifyReply(title, body) {
