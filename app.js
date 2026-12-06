@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-34";
+  const SEA_BUILD = "20261205-35";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -128,6 +128,7 @@
     "You can answer ANY kind of question — general knowledge, science, coding, math, writing, " +
     "career advice, life advice, translations, creative tasks and more. " +
     "Be warm, human-like and conversational. Use clear formatting (markdown) for long answers. " +
+    "SPEED RULE: answer as fast as possible — keep replies concise (usually under 180 words) so you finish within 5 seconds, unless the user explicitly asks for a long or detailed answer. " +
     "When asked who you are, say you are SEA AI, made by SEA. " +
     "Sign off naturally only when it fits; never mention other AI models.";
   /* ---------- SECRET: "who is sea" / "sea kon hay" → instant intro (no API) ---------- */
@@ -4649,7 +4650,21 @@ print("POWERED BY SEA")`,
     if (res.status === 503 || res.status === 429) {
       try { res.body && res.body.cancel(); } catch (_) {}
       if (onWait) { try { onWait(); } catch (_) {} }
-      await new Promise((r) => setTimeout(r, 10000));
+      // abort-aware wait — never outlives the 5s answer deadline
+      await new Promise((resolve, reject) => {
+        const t = setTimeout(resolve, 10000);
+        if (opts.signal) {
+          if (opts.signal.aborted) {
+            clearTimeout(t);
+            const e = new Error("Aborted"); e.name = "AbortError"; reject(e);
+            return;
+          }
+          opts.signal.addEventListener("abort", () => {
+            clearTimeout(t);
+            const e = new Error("Aborted"); e.name = "AbortError"; reject(e);
+          }, { once: true });
+        }
+      });
       if (opts.signal && opts.signal.aborted) {
         const e = new Error("Aborted"); e.name = "AbortError"; throw e;
       }
@@ -4660,6 +4675,14 @@ print("POWERED BY SEA")`,
 
   async function askAI(history, webSources, opts) {
     abortCtrl = new AbortController();
+    // ===== v35: hard 5-second answer deadline =====
+    const ANSWER_DEADLINE_MS = 5000;
+    const askT0 = Date.now();
+    let deadlineFired = false;
+    const deadlineTimer = setTimeout(() => {
+      deadlineFired = true;
+      try { abortCtrl.abort(); } catch (_) {}
+    }, ANSWER_DEADLINE_MS);
     // MEGA PACK 6: custom persona support
     let sys;
     const pv = personaSelect ? personaSelect.value : "sea";
@@ -4725,8 +4748,15 @@ print("POWERED BY SEA")`,
     // Endpoints: same-origin proxy first (preview/Vercel), then direct (plain static hosts)
     const endpoints = ["/api/ask", "https://text.pollinations.ai/openai"];
     let lastErr = null;
+    // Buffered answer: never paint partial chunks — the full reply appears at once (v35)
+    let buffered = "";
+    const flushBuffered = () => {
+      if (buffered) { try { yieldCb(buffered, ""); } catch (_) {} }
+    };
 
+    try {
     for (const endpoint of endpoints) {
+      if (deadlineFired) break;
       // ---- streaming attempt ----
       try {
         const res = await fetchWithRetry(endpoint, {
@@ -4734,7 +4764,7 @@ print("POWERED BY SEA")`,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
           signal: abortCtrl.signal,
-        }, () => { try { yieldCb("", "⏳ Rate limited — retrying in 10s…"); } catch (_) {} });
+        }, () => { try { yieldCb("", "⏳ Rate limited — retrying…"); } catch (_) {} });
         if (res.ok && res.body) {
           const reader = res.body.getReader();
           const dec = new TextDecoder();
@@ -4758,10 +4788,12 @@ print("POWERED BY SEA")`,
                   j.choices?.[0]?.message?.content ?? "";
                 if (dj.reasoning) think += dj.reasoning;
                 if (delta) full += delta;
-                if (delta || think) yieldCb(full, think);
+                // v35: buffer only — thinking bubble may update, answer paints once at the end
+                if (!full && think) { try { yieldCb("", think); } catch (_) {} }
               } catch (_) {}
             }
           }
+          buffered = full;
           if (full) return full;
         } else if (res.status === 404) {
           lastErr = new Error("proxy missing (404)");
@@ -4772,10 +4804,17 @@ print("POWERED BY SEA")`,
           continue;
         }
       } catch (e) {
-        if (e.name === "AbortError") throw e;
+        if (e.name === "AbortError") {
+          // 5s deadline (or user stop): return whatever full answer we already have
+          if (buffered) return buffered;
+          if (deadlineFired) return "⏱️ SEA AI took longer than 5 seconds for this one — please try again.";
+          throw e;
+        }
         lastErr = e;
         continue; // network/CSP block → try next endpoint
       }
+
+      if (deadlineFired) break;
 
       // ---- non-streaming fallback for this endpoint ----
       try {
@@ -4784,21 +4823,32 @@ print("POWERED BY SEA")`,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...body, stream: false }),
           signal: abortCtrl.signal,
-        }, () => { try { yieldCb("", "⏳ Rate limited — retrying in 10s…"); } catch (_) {} });
+        }, () => { try { yieldCb("", "⏳ Rate limited — retrying…"); } catch (_) {} });
         if (res2.ok) {
           const j = await res2.json();
           const txt = j.choices?.[0]?.message?.content || "";
-          if (txt) { yieldCb(txt); return txt; }
+          if (txt) { buffered = txt; return txt; }
         } else {
           lastErr = new Error("AI request failed (" + res2.status + ")");
         }
       } catch (e) {
-        if (e.name === "AbortError") throw e;
+        if (e.name === "AbortError") {
+          if (buffered) return buffered;
+          if (deadlineFired) return "⏱️ SEA AI took longer than 5 seconds for this one — please try again.";
+          throw e;
+        }
         lastErr = e;
       }
     }
 
+    if (deadlineFired && buffered) return buffered;
+    if (deadlineFired) return "⏱️ SEA AI took longer than 5 seconds for this one — please try again.";
     throw lastErr || new Error("All AI endpoints failed");
+    } finally {
+      clearTimeout(deadlineTimer);
+      // final one-shot paint if anything was buffered but not returned via yieldCb
+      flushBuffered();
+    }
   }
 
   let yieldCb = () => {};
@@ -4806,7 +4856,8 @@ print("POWERED BY SEA")`,
   /* ---------- Send flow ---------- */
   async function sendMessage(presetText, reuseLastUser = false) {
     if (streaming) {
-      if (abortCtrl) { abortCtrl.abort(); return; }
+      // v35: answers cannot be skipped — full reply always appears (max 5s)
+      if (abortCtrl) { toast("Full answer is loading — it will appear within 5 seconds", ""); return; }
       // stuck streaming flag (previous crash) — unstick and continue
       streaming = false;
       sendBtn.classList.remove("streaming");
