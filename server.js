@@ -94,6 +94,26 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  /* ---------- API: real AI video (optional POLLINATIONS_API_KEY) ---------- */
+  if (pathname === "/api/video" && req.method === "GET") {
+    const key = process.env.POLLINATIONS_API_KEY || process.env.POLLINATIONS_KEY || "";
+    if (!key) {
+      sendJson(res, 200, { fallback: true, reason: "no_key", message: "Set POLLINATIONS_API_KEY for real AI video" });
+      return;
+    }
+    try {
+      const prompt = url.searchParams.get("prompt") || "cinematic scene";
+      const duration = Math.min(30, Math.max(2, parseInt(url.searchParams.get("duration") || "8", 10) || 8));
+      const resolution = url.searchParams.get("resolution") || "720";
+      const target = `https://gen.pollinations.ai/video/${encodeURIComponent(prompt)}?duration=${duration}&resolution=${resolution}p&key=${encodeURIComponent(key)}`;
+      await pipeHttps(target, {}, null, res);
+    } catch (e) {
+      if (!res.headersSent) sendJson(res, 502, { error: String(e.message || e), fallback: true });
+      else try { res.end(); } catch (_) {}
+    }
+    return;
+  }
+
   /* ---------- health ---------- */
   if (pathname === "/api/health") { sendJson(res, 200, { ok: true, app: "SEA AI" }); return; }
 

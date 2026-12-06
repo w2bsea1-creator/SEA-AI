@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-13";
+  const SEA_BUILD = "20261205-14";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -76,6 +76,8 @@
   const LS_PERSONA = "sea_ai_persona_v1";
   const LS_PROMPTS = "sea_ai_prompts_v1";
   const LS_STATS = "sea_ai_stats_v1";
+  const LS_MEMORY = "sea_ai_memory_v1";
+  const LS_STYLE = "sea_ai_style_v1";
   let chats = [];            // [{id,title,messages:[{role,content}]}]
   let activeId = null;
   let streaming = false;
@@ -92,6 +94,9 @@
   let callTimerInt = null;
   let callAwaiting = false;
   let stats = { messages: 0, chats: 0, images: 0, words: 0, days: {} };
+  let memory = [];          // [{id, text}] user facts the AI remembers
+  let imgStyle = "auto";    // photo|anime|3d|art|cyber|auto
+  let enhanceOn = false;    // prompt enhancer toggle
 
   const SYSTEM_PROMPT =
     "You are SEA AI, a helpful, friendly, highly capable AI assistant created by SEA. " +
@@ -140,6 +145,8 @@
       localStorage.setItem(LS_WEB, webOn ? "1" : "0");
       localStorage.setItem(LS_PERSONA, personaSelect.value);
       localStorage.setItem(LS_STATS, JSON.stringify(stats));
+      localStorage.setItem(LS_MEMORY, JSON.stringify(memory));
+      localStorage.setItem(LS_STYLE, JSON.stringify({ s: imgStyle, e: enhanceOn }));
     } catch (_) {}
   }
 
@@ -156,6 +163,12 @@
       if (p && PERSONAS[p]) personaSelect.value = p;
       try { stats = JSON.parse(localStorage.getItem(LS_STATS)) || stats; } catch (_) {}
       if (!stats.days) stats.days = {};
+      try { memory = JSON.parse(localStorage.getItem(LS_MEMORY) || "[]") || []; } catch (_) { memory = []; }
+      try {
+        const st = JSON.parse(localStorage.getItem(LS_STYLE) || "null");
+        if (st && st.s) imgStyle = st.s;
+        if (st && typeof st.e === "boolean") enhanceOn = st.e;
+      } catch (_) {}
     } catch (_) { chats = []; }
   }
 
@@ -374,6 +387,7 @@
     play: '<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
     spark: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>',
     warn: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+    share: '<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>',
   };
 
   function escapeAttr(s) {
@@ -420,15 +434,21 @@
     const mediaHtml = kind === "video"
       ? `<div class="gen-stage media"><video class="gen-media" src="${escapeAttr(m.mediaUrl)}" controls playsinline preload="metadata" poster="${escapeAttr(m.posterUrl || "")}"></video>
           <div class="gen-sea-watermark">SEA AI</div></div>`
-      : `<div class="gen-stage media"><img class="gen-media" src="${escapeAttr(m.mediaUrl)}" alt="${escapeAttr(m.prompt || "SEA AI image")}" loading="lazy">
+      : m.batch && Array.isArray(m.grid)
+        ? `<div class="gen-batch">${m.grid.map((g, i) => g
+            ? `<div class="bcell"><img src="${escapeAttr(g)}" alt="variation ${i + 1}" loading="lazy"><button class="g-dl" data-act="dlcell" data-idx="${i}">↓</button></div>`
+            : `<div class="bcell" style="display:grid;place-items:center;color:#64748b;font-size:12px;aspect-ratio:1">…</div>`
+          ).join("")}</div>`
+        : `<div class="gen-stage media"><img class="gen-media" src="${escapeAttr(m.mediaUrl)}" alt="${escapeAttr(m.prompt || "SEA AI image")}" loading="lazy">
           <div class="gen-sea-watermark">SEA AI</div></div>`;
     return `<div class="gen-card done">
       <div class="gen-top"><span class="gen-badge">${kind === "video" ? MEDIA_IC.video : MEDIA_IC.image}${kindLabel}</span>
-        <span class="gen-meta">${kind === "video" ? ((m.resolution || "720") + "p · " + (m.duration || 8) + "s") : "1024×1024"}</span></div>
+        <span class="gen-meta">${kind === "video" ? ((m.resolution || "720") + "p · " + (m.duration || 8) + "s") : (m.batch ? "4 variations" : "1024×1024")}</span></div>
       ${mediaHtml}
       <div class="gen-prompt">${escapeHtml(m.prompt || "")}</div>
       <div class="gen-actions">
         <button class="gen-btn primary" data-act="download" data-kind="${kind}">${MEDIA_IC.dl} Download</button>
+        <button class="gen-btn" data-act="share" data-kind="${kind}">${MEDIA_IC.share || ""} Share</button>
         <button class="gen-btn" data-act="regen" data-kind="${kind}">${MEDIA_IC.spark} Regenerate</button>
         ${kind === "image" ? `<button class="gen-btn" data-act="full"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg> Fullscreen</button>` : ""}
         ${resPicker}
@@ -443,11 +463,21 @@
         const act = btn.dataset.act;
         if (act === "download") {
           await downloadMedia(m, btn);
-        } else if (act === "regen") {
+        } else if (act === "dlcell") {
+          const idx = +btn.dataset.idx;
+          const src = m.grid && m.grid[idx];
+          if (src) {
+            const a = document.createElement("a");
+            a.href = src;
+            a.download = `sea-ai-variation-${idx + 1}.png`;
+            document.body.appendChild(a); a.click(); a.remove();
+            toast("Variation downloading — SEA AI", "ok");
+          }
+        } else if (act === "share") {
+          await shareMedia(m);
+        } else if (act === "regen" || act === "retry") {
           if (m.type === "video") handleVideo(m.prompt, m.resolution || "720", m.duration || 8, true);
-          else handleImagine(m.prompt, true);
-        } else if (act === "retry") {
-          if (m.type === "video") handleVideo(m.prompt, m.resolution || "720", m.duration || 8, true);
+          else if (m.batch) handleImagineGrid(m.prompt, true);
           else handleImagine(m.prompt, true);
         } else if (act === "full") {
           if (m.mediaUrl) openViewer(m.mediaUrl);
@@ -522,7 +552,61 @@
     imgViewer.classList.add("show");
   }
 
+  /* ---------- MEMORY: remember user facts ---------- */
+  function addMemory(text) {
+    const t = String(text || "").trim();
+    if (!t || t.length > 160) return;
+    const patterns = [
+      /\bmy name is ([^.,!?\n]{2,40})/i,
+      /\bmain ([^.,!?\n]{2,30}) hoon\b/i,
+      /\bremember (?:that )?(.{4,120})/i,
+      /\bi (?:live|study|work) (?:in |at )?([^.,!?\n]{2,50})/i,
+      /\bi(?:'m| am) (?:a |an )?([^.,!?\n]{3,40})/i,
+      /\bmy favorite ([^.,!?\n]{2,40})/i,
+    ];
+    for (const re of patterns) {
+      const m = t.match(re);
+      if (m && m[1]) {
+        const fact = m[0].replace(/\s+/g, " ").trim();
+        if (!memory.some((x) => x.text.toLowerCase() === fact.toLowerCase())) {
+          memory.unshift({ id: uid(), text: fact.slice(0, 160) });
+          memory = memory.slice(0, 30);
+          save();
+        }
+        break;
+      }
+    }
+  }
+  function memoryContext() {
+    if (!memory.length) return "";
+    return "\n\nUSER MEMORY (use naturally when relevant, never dump the list):\n" +
+      memory.map((m) => "- " + m.text).join("\n");
+  }
+
+  /* ---------- IMAGE STYLES + PROMPT ENHANCER ---------- */
+  const STYLE_MAP = {
+    auto: "",
+    photo: ", photorealistic, 8k uhd, dslr, film grain, sharp focus, natural lighting",
+    anime: ", anime style, vibrant colors, cel shading, detailed illustration, studio quality",
+    "3d": ", 3d render, octane render, cinema4d, soft studio lighting, high detail, ray tracing",
+    art: ", digital painting, artstation concept art, trending, brush strokes, masterpiece",
+    cyber: ", cyberpunk, neon lights, rainy night, futuristic, cinematic color grade, high contrast",
+  };
+  function applyStyle(prompt) {
+    let p = String(prompt || "");
+    if (enhanceOn || imgStyle === "enhance") {
+      // light local enhancer — no API needed
+      if (!/masterpiece|best quality|highly detailed/i.test(p)) {
+        p += ", masterpiece, best quality, highly detailed, vivid, crisp";
+      }
+    }
+    const extra = STYLE_MAP[imgStyle] || "";
+    if (extra && !new RegExp(extra.split(",")[1]?.trim() || "\u0000", "i").test(p)) p += extra;
+    return p;
+  }
+
   function buildImageUrl(prompt) {
+    prompt = applyStyle(prompt);
     const seed = Math.floor(Math.random() * 999999);
     const hp = hardenMediaPrompt(prompt);
     const neg = mediaNegPrompt(prompt);
@@ -719,6 +803,83 @@
       toast("Image generation failed — try again in a moment", "err");
     };
     finish();
+  }
+
+  /* ---------- BATCH: 4-image grid ---------- */
+  async function handleImagineGrid(prompt, isRegen) {
+    const c = currentChat();
+    if (!c) return;
+    let msg;
+    if (isRegen) {
+      for (let i = c.messages.length - 1; i >= 0; i--) {
+        if (c.messages[i].type === "image" && c.messages[i].batch) { msg = c.messages[i]; break; }
+      }
+    }
+    if (!msg) {
+      msg = {
+        role: "assistant", type: "image", prompt, batch: true, ts: Date.now(),
+        mediaUrl: "", mediaLoading: true, mediaError: false, grid: ["", "", "", ""],
+      };
+      pushMediaNode(msg);
+      bumpStat("image", 0);
+    } else {
+      msg.prompt = prompt;
+      msg.mediaUrl = "";
+      msg.mediaLoading = true;
+      msg.mediaError = false;
+      msg.grid = ["", "", "", ""];
+      msg.ts = Date.now();
+      save();
+      refreshMediaNode(msg);
+    }
+
+    const say = (label) => {
+      const card = messagesEl.querySelector(".msg:last-child .gen-card.loading .gen-steps");
+      if (card) card.innerHTML = `<div class="gen-step on">${escapeHtml(label)}</div>`;
+    };
+    say("Painting 4 variations…");
+
+    const seeds = [11, 22, 33, 44].map(() => Math.floor(Math.random() * 999999));
+    const results = [];
+    for (let i = 0; i < 4; i++) {
+      say(`Painting variation ${i + 1} of 4…`);
+      const urls = buildImageUrl(prompt);
+      // override seed
+      const seed = seeds[i];
+      const hp = applyStyle(prompt);
+      const neg = mediaNegPrompt(prompt);
+      const negQ = neg ? `&negative_prompt=${encodeURIComponent(neg)}` : "";
+      const negQ2 = neg ? `&neg=${encodeURIComponent(neg)}` : "";
+      const proxy = `/api/image?prompt=${encodeURIComponent(hp)}&seed=${seed}${negQ2}`;
+      const direct = `https://image.pollinations.ai/prompt/${encodeURIComponent(hp)}?width=768&height=768&nologo=true&seed=${seed}&model=flux${negQ}`;
+      let img = null;
+      for (const [src, cross] of [[proxy, false], [direct, true]]) {
+        try {
+          img = await new Promise((res, rej) => {
+            const im = new Image();
+            if (cross) im.crossOrigin = "anonymous";
+            im.onload = () => res(im);
+            im.onerror = rej;
+            im.src = src;
+          });
+          break;
+        } catch (_) {}
+      }
+      if (img) {
+        try { results.push(brandImageToDataURL(img)); }
+        catch (_) { results.push(img.src); }
+      } else results.push("");
+      // pace gently against free limit
+      if (i < 3) await new Promise((r) => setTimeout(r, 46000));
+    }
+    msg.grid = results;
+    msg.mediaLoading = false;
+    msg.mediaError = results.every((r) => !r);
+    msg.mediaUrl = results.find((r) => r) || "";
+    save();
+    refreshMediaNode(msg);
+    if (!msg.mediaError) toast("4 variations ready — SEA AI", "ok");
+    else toast("Some variations failed — try again", "err");
   }
 
   /* ---------- Video generation (frame-animated SEA AI clip) ---------- */
@@ -1074,15 +1235,42 @@
         const card = messagesEl.querySelector(".msg:last-child .gen-card.loading .gen-steps");
         if (card) card.innerHTML = `<div class="gen-step on">${escapeHtml(label)}</div>`;
       };
-      onProgress("Composing scene…");
-      // 1 required frame + optional 2nd — never blocks on 45s free limit
-      const frames = await generateVideoFrames(scenePrompt, 2, cw, ch, onProgress);
-      const canvas = document.createElement("canvas");
-      canvas.width = cw;
-      canvas.height = ch;
-      onProgress(`Animating ${dur}s + soundtrack…`);
-      const { blob } = await recordCanvasVideo(canvas, frames, dur, scenePrompt);
-      const url = URL.createObjectURL(blob);
+
+      // ---- TRY REAL AI VIDEO first (needs POLLINATIONS_API_KEY on server) ----
+      let url = "";
+      try {
+        onProgress("Requesting real AI video…");
+        const r = await fetch(`/api/video?prompt=${encodeURIComponent(scenePrompt)}&duration=${dur}&resolution=${res}`);
+        if (r.ok) {
+          const ct = r.headers.get("content-type") || "";
+          if (ct.includes("video/") || ct.includes("octet-stream")) {
+            const blob = await r.blob();
+            if (blob.size > 10000) url = URL.createObjectURL(blob);
+          } else if (ct.includes("application/json")) {
+            const j = await r.json();
+            if (j && j.url && !j.fallback) {
+              // external mp4 URL — use directly
+              const probe = await fetch(j.url);
+              if (probe.ok) {
+                const blob = await probe.blob();
+                if (blob.size > 10000) url = URL.createObjectURL(blob);
+              }
+            }
+          }
+        }
+      } catch (_) { /* fall through to frame engine */ }
+
+      if (!url) {
+        // ---- Frame-based engine (always works, free) ----
+        onProgress("Composing scene…");
+        const frames = await generateVideoFrames(scenePrompt, 2, cw, ch, onProgress);
+        const canvas = document.createElement("canvas");
+        canvas.width = cw;
+        canvas.height = ch;
+        onProgress(`Animating ${dur}s + soundtrack…`);
+        const { blob } = await recordCanvasVideo(canvas, frames, dur, scenePrompt);
+        url = URL.createObjectURL(blob);
+      }
       if (msg.mediaUrl && msg.mediaUrl.startsWith("blob:")) {
         try { URL.revokeObjectURL(msg.mediaUrl); } catch (_) {}
       }
@@ -1105,6 +1293,95 @@
     }
   }
 
+  /* ---------- SHARE (Web Share API → clipboard fallback) ---------- */
+  async function shareMedia(m) {
+    try {
+      if (m.mediaUrl && navigator.share) {
+        let file = null;
+        try {
+          const blob = await (await fetch(m.mediaUrl)).blob();
+          const ext = (blob.type || "").includes("webm") ? "webm" : (blob.type || "").includes("mp4") ? "mp4" : "png";
+          file = new File([blob], `sea-ai.${ext}`, { type: blob.type || "image/png" });
+        } catch (_) {}
+        const data = { title: "SEA AI", text: m.prompt || "Generated with SEA AI" };
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
+        await navigator.share(data);
+        return;
+      }
+      if (m.mediaUrl && navigator.clipboard) {
+        await navigator.clipboard.writeText(m.mediaUrl);
+        toast("Link copied to clipboard", "ok");
+        return;
+      }
+      toast("Sharing not supported here", "err");
+    } catch (_) { /* user cancelled */ }
+  }
+
+  /* ---------- GALLERY ---------- */
+  function openGallery() {
+    const grid = $("#galleryGrid");
+    const empty = $("#galleryEmpty");
+    const items = [];
+    chats.forEach((c) => (c.messages || []).forEach((m) => {
+      if (m.type === "image" || m.type === "video") {
+        if (m.grid && m.grid.length) {
+          m.grid.filter(Boolean).forEach((g, i) => items.push({ url: g, kind: "image", prompt: (m.prompt || "") + " #" + (i + 1) }));
+        } else if (m.mediaUrl) {
+          items.push({ url: m.mediaUrl, kind: m.type, prompt: m.prompt || "" });
+        }
+      }
+    }));
+    if (!items.length) {
+      grid.innerHTML = "";
+      empty.classList.remove("hidden");
+    } else {
+      empty.classList.add("hidden");
+      grid.innerHTML = items.map((it) => `
+        <div class="gallery-item" data-url="${escapeAttr(it.url)}" data-kind="${it.kind}" title="${escapeAttr(it.prompt)}">
+          ${it.kind === "video"
+            ? `<video src="${escapeAttr(it.url)}" muted preload="metadata"></video><span class="g-badge">VIDEO</span>`
+            : `<img src="${escapeAttr(it.url)}" alt="${escapeAttr(it.prompt)}" loading="lazy"><span class="g-badge">IMAGE</span>`}
+          <button class="g-dl">↓ Save</button>
+        </div>`).join("");
+      grid.querySelectorAll(".gallery-item").forEach((el) => {
+        el.addEventListener("click", async (e) => {
+          const url = el.dataset.url;
+          if (e.target.classList.contains("g-dl")) {
+            e.stopPropagation();
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `sea-ai-${el.dataset.kind}-${Date.now()}.${el.dataset.kind === "video" ? "webm" : "png"}`;
+            document.body.appendChild(a); a.click(); a.remove();
+            toast("Saved — SEA AI", "ok");
+            return;
+          }
+          if (el.dataset.kind === "video") {
+            openViewer(url); // shows img — for video open direct
+            window.open(url, "_blank", "noopener");
+          } else openViewer(url);
+        });
+      });
+    }
+    openModal($("#galleryModal"));
+  }
+
+  /* ---------- NOTIFICATIONS when reply done ---------- */
+  function notifyReply(title, body) {
+    try {
+      if (!("Notification" in window)) return;
+      if (Notification.permission === "granted") {
+        new Notification(title, { body, icon: "icons/icon-192.png", tag: "sea-ai-reply" });
+      } else if (Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+    } catch (_) {}
+  }
+
+  /* ---------- AUTO-RESEARCH: news/latest/today → search even if webOff ---------- */
+  function wantsResearch(text) {
+    return /\b(latest|today|news|current|breaking|price|weather|score|results|2026|update|recent)\b/i.test(text);
+  }
+
   /* ---------- Smart media intent (no /imagine needed) ---------- */
   function detectMediaIntent(raw) {
     const t = String(raw || "").trim();
@@ -1113,6 +1390,10 @@
     // duration from full text: "8 second", "12s", "10 sec"
     const durMatch = t.match(/\b(\d{1,2})\s*(?:s\b|sec\b|secs\b|seconds?\b)/i);
     const duration = durMatch ? Math.min(30, Math.max(2, parseInt(durMatch[1], 10))) : 8;
+
+    // batch: "4 images of X" / "4 pictures of X"
+    const batchM = t.match(/\b(4|four)\s+(?:images?|pictures?|photos?)\s+(?:of\s+|for\s+)?([\s\S]+)/i);
+    if (batchM) return { type: "image", prompt: batchM[2].trim() || "beautiful artwork", duration, batch: true };
 
     // explicit slash commands
     let m = t.match(/(?:^|\s)\/imagine\s+([\s\S]+)/i);
@@ -1399,6 +1680,24 @@
   async function readFile(file) {
     const name = file.name;
     const ext = (name.split(".").pop() || "").toLowerCase();
+    // IMAGE attach → vision (stored as data URL, sent multimodal when supported)
+    if (file.type && file.type.startsWith("image/")) {
+      if (file.size > 4 * 1024 * 1024) { toast("Image too large (max 4MB)", "err"); return; }
+      try {
+        const dataUrl = await new Promise((res, rej) => {
+          const fr = new FileReader();
+          fr.onload = () => res(fr.result);
+          fr.onerror = rej;
+          fr.readAsDataURL(file);
+        });
+        attachment = { name, kind: "image", text: "", imageData: dataUrl };
+        attachName.textContent = name;
+        attachMeta.textContent = "· image (AI can see it)";
+        attachBar.classList.remove("hidden");
+        toast(`Image attached: ${name}`, "ok");
+      } catch (_) { toast("Could not read image", "err"); }
+      return;
+    }
     const kind = ["pdf", "docx", "doc"].includes(ext) ? ext : "text";
 
     if (kind === "text") {
@@ -1660,6 +1959,35 @@
       `<div class="stat-box"><div class="s-val">${c.v}</div><div class="s-lab">${c.l}</div></div>`
     ).join("");
 
+    // Memory list (what AI remembers about you)
+    const dashBody = statGrid.parentElement;
+    let memBox = dashBody.querySelector(".mem-list");
+    const memHead = dashBody.querySelector(".mem-title");
+    if (!memHead) {
+      const h = document.createElement("div");
+      h.className = "mem-title";
+      h.style.cssText = "margin-top:18px;font-size:13px;font-weight:800;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase";
+      h.textContent = "AI Memory" + (memory.length ? ` (${memory.length})` : "");
+      dashBody.appendChild(h);
+      const list = document.createElement("div");
+      list.className = "mem-list";
+      dashBody.appendChild(list);
+      memBox = list;
+    }
+    if (memBox) {
+      memBox.innerHTML = memory.length
+        ? memory.map((m) => `<div class="mem-item"><span>${escapeHtml(m.text)}</span><button data-mid="${m.id}" title="Forget">✕</button></div>`).join("")
+        : `<div class="mem-empty">Nothing remembered yet — say "remember that my name is …"</div>`;
+      memBox.querySelectorAll("button[data-mid]").forEach((b) => {
+        b.addEventListener("click", () => {
+          memory = memory.filter((x) => x.id !== b.dataset.mid);
+          save();
+          renderDashboard();
+          toast("Forgot that", "ok");
+        });
+      });
+    }
+
     // last 7 days chart
     const labels = [];
     const vals = [];
@@ -1780,6 +2108,8 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>', label: ttsOn ? "Turn OFF AI voice" : "Turn ON AI voice", hint: "Ctrl+Shift+V", run: () => setTts(!ttsOn) },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>', label: "Start voice call", hint: "", run: () => startCall() },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg>', label: "Open usage dashboard", hint: "", run: () => { renderDashboard(); openModal(dashModal); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>', label: "Open gallery (all images & videos)", hint: "", run: () => { closeSidebar(); openGallery(); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>', label: "Generate 4 image variations…", hint: "", run: () => { input.value = "4 images of "; input.focus(); autoGrow(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>', label: "Open prompt library", hint: "", run: () => { renderPrompts(); openModal(promptModal); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>', label: "Open code canvas", hint: "", run: () => openModal(codeModal) },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>', label: "Download SEA AI app", hint: "", run: () => { location.href = "download.html"; } },
@@ -1947,10 +2277,31 @@ print("POWERED BY SEA")`,
   async function askAI(history, webSources) {
     abortCtrl = new AbortController();
     let sys = PERSONAS[personaSelect.value] || SYSTEM_PROMPT;
+    sys += memoryContext();
     if (webSources && webSources.length) sys += buildWebContext(webSources);
+    // vision: if last user msg has image, try multimodal content array
+    const msgs = [{ role: "system", content: sys }, ...history.map((m) => ({ ...m }))];
+    try {
+      const lastUserIdx = (() => { for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === "user") return i; return -1; })();
+      if (lastUserIdx >= 0) {
+        // find matching raw message with img via closure c
+        const cc = currentChat();
+        const raw = cc && [...cc.messages].reverse().find((m) => m.role === "user" && m.img);
+        const histIdx = lastUserIdx - 1;
+        if (raw && raw.img && history[histIdx] && history[histIdx].content === raw.content) {
+          msgs[lastUserIdx] = {
+            role: "user",
+            content: [
+              { type: "text", text: raw.content },
+              { type: "image_url", image_url: { url: raw.img } },
+            ],
+          };
+        }
+      }
+    } catch (_) {}
     const body = {
       model: modelSelect.value || "openai-fast",
-      messages: [{ role: "system", content: sys }, ...history],
+      messages: msgs,
       stream: true,
       referrer: "sea-ai-app",
     };
@@ -2057,11 +2408,16 @@ print("POWERED BY SEA")`,
         renderHistory();
       }
       let userContent = text;
-      if (attachment && attachment.text) {
+      let userImage = null;
+      if (attachment && attachment.kind === "image" && attachment.imageData) {
+        userImage = attachment.imageData;
+        userContent = text + `\n\n[Attached image: ${attachment.name} — describe or answer about it if relevant.]`;
+      } else if (attachment && attachment.text) {
         userContent = text + `\n\n--- ATTACHED FILE: ${attachment.name} ---\n` + attachment.text.slice(0, 12000);
       }
-      c.messages.push({ role: "user", content: userContent, display: text, file: attachment ? attachment.name : null, ts: Date.now() });
+      c.messages.push({ role: "user", content: userContent, display: text, file: attachment ? attachment.name : null, img: userImage, ts: Date.now() });
       bumpStat("msg", text.split(/\s+/).length);
+      addMemory(text);
     } else if (!c.messages.length || c.messages[c.messages.length - 1].role !== "user") {
       return;
     }
@@ -2079,7 +2435,8 @@ print("POWERED BY SEA")`,
       save();
       if (mediaIntent.type === "video") {
         handleVideo(mediaIntent.prompt, "720", mediaIntent.duration || 8, false);
-      } else handleImagine(mediaIntent.prompt, false);
+      } else if (mediaIntent.batch) handleImagineGrid(mediaIntent.prompt, false);
+      else handleImagine(mediaIntent.prompt, false);
       clearAttachment();
       input.focus();
       return;
@@ -2145,11 +2502,12 @@ print("POWERED BY SEA")`,
       if (history.length > 18) history = history.slice(0, 2).concat(history.slice(-16));
       // strip display/file meta fields that aren't needed by API — content already has file inlined
 
-      // LIVE WEB SEARCH
+      // LIVE WEB SEARCH (manual toggle OR auto-research keywords)
       let webSources = [];
-      if (webOn) {
-        bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> <svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> Searching the web…';
-        try { webSources = await webSearch(text); } catch (_) {}
+      const autoResearch = wantsResearch(probeText);
+      if (webOn || autoResearch) {
+        bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> <svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> ' + (autoResearch && !webOn ? "Researching latest info…" : "Searching the web…");
+        try { webSources = await webSearch(probeText || text); } catch (_) {}
       }
 
       const answer = await askAI(history, webSources);
@@ -2172,6 +2530,9 @@ print("POWERED BY SEA")`,
       abortCtrl = null;
       sendBtn.classList.remove("streaming");
       yieldCb = () => {};
+      if (pending && pending.content && !pending.pending) {
+        notifyReply("SEA AI replied", String(pending.content).slice(0, 120) + "…");
+      }
       // re-render final state of last message (with sources if any)
       const last = messagesEl.lastElementChild;
       if (last) {
@@ -2362,6 +2723,28 @@ print("POWERED BY SEA")`,
     toast("Chat exported as ." + ext, "ok");
   }
 
+  // Style bar
+  document.querySelectorAll(".style-chip").forEach((ch) => {
+    ch.addEventListener("click", () => {
+      const s = ch.dataset.style;
+      if (s === "enhance") {
+        enhanceOn = !enhanceOn;
+        ch.classList.toggle("active", enhanceOn);
+        toast("Prompt enhancer: " + (enhanceOn ? "ON" : "OFF"), "ok");
+      } else {
+        imgStyle = s;
+        document.querySelectorAll(".style-chip[data-style]:not([data-style=enhance])").forEach((x) =>
+          x.classList.toggle("active", x.dataset.style === s));
+        toast("Image style → " + ch.textContent, "ok");
+      }
+      save();
+    });
+  });
+
+  // Gallery
+  const galleryBtn = $("#galleryBtn");
+  if (galleryBtn) galleryBtn.addEventListener("click", () => { closeSidebar(); openGallery(); });
+
   sendBtn.addEventListener("click", () => sendMessage());
   input.addEventListener("input", autoGrow);
   input.addEventListener("keydown", (e) => {
@@ -2378,6 +2761,11 @@ print("POWERED BY SEA")`,
     s.addEventListener("click", () => setTheme(s.dataset.a1, s.dataset.a2)));
 
   /* ---------- Init ---------- */
+  // restore style chips
+  document.querySelectorAll(".style-chip[data-style]:not([data-style=enhance])").forEach((x) =>
+    x.classList.toggle("active", x.dataset.style === imgStyle));
+  const ench = document.querySelector('.style-chip[data-style="enhance"]');
+  if (ench) ench.classList.toggle("active", enhanceOn);
   // Service worker found a new build → reload once to pick it up
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (ev) => {
