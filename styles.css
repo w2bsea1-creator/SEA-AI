@@ -1462,3 +1462,64 @@ h3 .ic{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--a1) 50%,transparent))}
   .msg .bubble{background:#f3f4f6!important;color:#111!important;border:1px solid #ddd!important}
   .avatar{display:none!important}
 }
+
+/* ========== MEGA PACK 3 — PREMIUM ========== */
+
+/* Focus / Zen mode */
+#app.focus-mode #sidebar{transform:translateX(-105%);opacity:0;pointer-events:none}
+#app.focus-mode #styleBar{opacity:.25;pointer-events:none}
+#app.focus-mode .msg{max-width:860px;margin-left:auto;margin-right:auto}
+#app.focus-mode #chat{padding-left:8px;padding-right:8px}
+#focusBtn.active-tts{color:var(--a1);box-shadow:0 0 0 1px color-mix(in srgb,var(--a1) 50%,transparent)}
+
+/* Chat search bar */
+#chatSearchBar{display:flex;align-items:center;gap:8px;margin:0 4px 8px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(12px);color:var(--muted);animation:msgIn .2s ease}
+#chatSearchBar.hidden{display:none}
+#chatSearchInput{flex:1;background:transparent;border:0;outline:none;color:#e8eefc;font-size:14px}
+#chatSearchInput::placeholder{color:var(--muted)}
+#chatSearchCount{font-size:11px;font-weight:800;color:var(--a1);min-width:48px;text-align:center}
+#chatSearchClose{background:transparent;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 6px;border-radius:8px}
+#chatSearchClose:hover{color:#fff;background:rgba(255,255,255,.08)}
+mark.chat-hit{background:color-mix(in srgb,var(--a1) 45%,transparent);color:#fff;border-radius:3px;padding:0 2px;animation:pop .25s ease}
+mark.chat-hit.cur{background:var(--a1);color:#041018;box-shadow:0 0 10px color-mix(in srgb,var(--a1) 60%,transparent)}
+
+/* Suggestion follow-up chips */
+.suggest-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px 12px 2px;animation:msgIn .3s ease}
+.suggest-row.hidden{display:none}
+.sug-chip{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#dbe7ff;font-size:12.5px;font-weight:600;cursor:pointer;transition:.18s;backdrop-filter:blur(8px)}
+.sug-chip:hover{border-color:var(--a1);color:#fff;background:color-mix(in srgb,var(--a1) 16%,transparent);transform:translateY(-2px);box-shadow:0 6px 18px color-mix(in srgb,var(--a1) 25%,transparent)}
+.sug-chip svg{opacity:.8}
+
+/* Code block: copy + run */
+pre{position:relative}
+pre .code-bar{position:absolute;top:6px;right:8px;display:flex;gap:6px;z-index:2}
+pre .code-btn{padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(10,12,24,.85);color:#cbd5e1;font-size:11px;font-weight:700;cursor:pointer;transition:.15s;font-family:Inter,sans-serif}
+pre .code-btn:hover{border-color:var(--a1);color:var(--a1);box-shadow:0 0 10px color-mix(in srgb,var(--a1) 30%,transparent)}
+pre .code-btn.run{border-color:color-mix(in srgb,#34d399 50%,transparent);color:#34d399}
+pre .code-btn.run:hover{background:rgba(52,211,153,.15);box-shadow:0 0 10px rgba(52,211,153,.3)}
+
+/* Preview modal */
+.preview-card{width:min(960px,96vw);height:min(720px,88vh);display:flex;flex-direction:column;overflow:hidden}
+.preview-actions{display:flex;gap:8px;align-items:center}
+#previewFrame{flex:1;width:100%;border:0;background:#fff;border-radius:0 0 18px 18px}
+
+/* Delete message */
+.mini-btn.del{color:#f87171}
+.mini-btn.del:hover{border-color:rgba(248,113,113,.5)!important}
+
+/* Premium: msg hover lift */
+.msg{transition:transform .18s ease, box-shadow .18s ease}
+.msg:hover{transform:translateY(-1px)}
+.msg.ai .bubble{box-shadow:0 2px 14px rgba(0,0,0,.18)}
+
+/* Focus ring premium */
+:focus-visible{outline:2px solid color-mix(in srgb,var(--a1) 70%,transparent);outline-offset:2px}
+
+/* Stat count-up */
+.stat-box .s-val{background:linear-gradient(120deg,#fff,color-mix(in srgb,var(--a1) 70%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* Image skeleton shimmer */
+img.gen-media{background:linear-gradient(110deg,rgba(255,255,255,.04) 30%,rgba(255,255,255,.1) 45%,rgba(255,255,255,.04) 60%);background-size:220% 100%;animation:shimmer 3.5s linear infinite}
+
+/* Suggest row sits above empty state flow when chat has msgs */
+#chat #suggestRow{position:relative;z-index:2}

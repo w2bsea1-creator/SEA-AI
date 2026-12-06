@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-15";
+  const SEA_BUILD = "20261205-16";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -229,9 +229,14 @@
   function mdRender(src) {
     let t = escapeHtml(src);
 
-    // code blocks ```lang ... ```
-    t = t.replace(/```([\w+-]*)\n([\s\S]*?)```/g, (_, lang, code) =>
-      `<pre><code data-lang="${lang || ""}">${code.replace(/\n$/, "")}</code></pre>`);
+    // code blocks ```lang ... ``` (with Copy + Run bar)
+    t = t.replace(/```([\w+-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+      const clean = code.replace(/\n$/, "");
+      const L = (lang || "").toLowerCase();
+      const runnable = ["html", "htm"].includes(L) || (L === "" && /<(html|div|button|style)/i.test(clean));
+      const runBtn = runnable ? `<button class="code-btn run" data-code-run="1" type="button">▶ Run</button>` : "";
+      return `<pre><div class="code-bar"><button class="code-btn" data-code-copy="1" type="button">Copy</button>${runBtn}</div><code data-lang="${L}">${clean}</code></pre>`;
+    });
     // inline code
     t = t.replace(/`([^`\n]+)`/g, "<code>$1</code>");
 
@@ -334,6 +339,7 @@
         <div class="msg-actions">
           <button class="mini-btn copy"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="lbl">Copy</span></button>
           ${m.role === "user" && m.type !== "image" && m.type !== "video" ? '<button class="mini-btn edit"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg><span class="lbl">Edit</span></button>' : ""}
+          <button class="mini-btn del" title="Delete this message"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg><span class="lbl">Delete</span></button>
           ${m.role !== "user" && m.type !== "image" && m.type !== "video" ? '<button class="mini-btn speak"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span class="lbl">Speak</span></button>' : ""}
           ${m.role !== "user" && (m.type === "image" || m.type === "video") ? "" : (m.role !== "user" ? '<button class="mini-btn regen"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span class="lbl">Regenerate</span></button>' : "")}
         </div>
@@ -356,6 +362,7 @@
         ).join("") + "</div>";
       }
       bubble.innerHTML = html;
+      bindCodeActions(bubble);
     }
 
     wrap.querySelector(".copy").addEventListener("click", async (e) => {
@@ -370,6 +377,17 @@
     if (regen) regen.addEventListener("click", () => regenerate());
     const editBtn = wrap.querySelector(".mini-btn.edit");
     if (editBtn) editBtn.addEventListener("click", () => editUserMessage(m));
+    const delBtn = wrap.querySelector(".mini-btn.del");
+    if (delBtn) delBtn.addEventListener("click", () => {
+      const c = currentChat();
+      if (!c || streaming) return;
+      const idx = c.messages.indexOf(m);
+      if (idx < 0) return;
+      c.messages.splice(idx, 1);
+      save();
+      renderMessages();
+      toast("Message deleted", "ok");
+    });
     const speakBtn = wrap.querySelector(".mini-btn.speak");
     if (speakBtn) speakBtn.addEventListener("click", () => {
       const txt = (m.display || m.content || "").replace(/\s+/g, " ").trim().slice(0, 600);
@@ -1502,6 +1520,75 @@
     openModal(galleryModal);
   }
 
+  /* ---------- Smart follow-up suggestion chips ---------- */
+  function showSuggestions(replyText) {
+    const row = $("#suggestRow");
+    if (!row) return;
+    const t = String(replyText || "").toLowerCase();
+    let sugs = [];
+    if (/code|function|javascript|python|html|css|bug|error/.test(t)) {
+      sugs = ["Explain this step by step", "Give me a full example", "Make it more efficient", "Find possible bugs"];
+    } else if (/poem|poetry|story|write|creative/.test(t)) {
+      sugs = ["Make it shorter", "Write a sequel", "Change the tone to dark", "Translate to Urdu"];
+    } else if (/image|photo|picture|art/.test(t)) {
+      sugs = ["Create a 4-image batch", "Make it cyberpunk style", "Animate this into a video", "Upscale quality"];
+    } else if (/\?|how|why|what|explain|meaning/.test(t)) {
+      sugs = ["Explain simpler", "Give real examples", "What are the risks?", "Summarize in 3 bullets"];
+    } else {
+      sugs = ["Go deeper", "Give examples", "Summarize this", "Explain like I'm 5"];
+    }
+    row.innerHTML = sugs.map((s) =>
+      `<button class="sug-chip" type="button"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>${escapeHtml(s)}</button>`
+    ).join("");
+    row.classList.remove("hidden");
+    row.querySelectorAll(".sug-chip").forEach((b) => {
+      b.addEventListener("click", () => {
+        row.classList.add("hidden");
+        sendMessage(b.textContent.replace(/^\+\s*/, "").trim());
+      });
+    });
+  }
+
+  /* ---------- Code: Copy + Run (live preview) ---------- */
+  function bindCodeActions(root) {
+    (root || document).querySelectorAll("pre .code-btn").forEach((btn) => {
+      if (btn._bound) return;
+      btn._bound = true;
+      btn.addEventListener("click", async () => {
+        const pre = btn.closest("pre");
+        const codeEl = pre && pre.querySelector("code");
+        if (!codeEl) return;
+        const code = codeEl.textContent;
+        if (btn.hasAttribute("data-code-copy")) {
+          try {
+            await navigator.clipboard.writeText(code);
+            const oldT = btn.textContent;
+            btn.textContent = "Copied!";
+            setTimeout(() => (btn.textContent = oldT), 1200);
+          } catch (_) {}
+          return;
+        }
+        if (btn.hasAttribute("data-code-run")) {
+          openCodePreview(code);
+        }
+      });
+    });
+  }
+
+  let previewSource = "";
+  function openCodePreview(code) {
+    previewSource = code;
+    const frame = $("#previewFrame");
+    if (!frame) return;
+    // auto-add html shell if fragment
+    let doc = code;
+    if (!/<html/i.test(code)) {
+      doc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8eefc;padding:20px}button,input{font:inherit}</style></head><body>${code}</body></html>`;
+    }
+    frame.srcdoc = doc;
+    openModal($("#previewModal"));
+  }
+
   function notifyReply(title, body) {
     try {
       if (!("Notification" in window)) return;
@@ -2092,8 +2179,27 @@
       { v: totalDays, l: "Active days" },
     ];
     statGrid.innerHTML = cards.map((c) =>
-      `<div class="stat-box"><div class="s-val">${c.v}</div><div class="s-lab">${c.l}</div></div>`
+      `<div class="stat-box"><div class="s-val" data-target="${String(c.v).replace(/[^0-9.]/g, "")}">${c.v}</div><div class="s-lab">${c.l}</div></div>`
     ).join("");
+    // premium count-up animation
+    statGrid.querySelectorAll(".s-val").forEach((el) => {
+      const raw = el.getAttribute("data-target") || "";
+      const end = parseFloat(raw);
+      if (!isFinite(end) || end <= 0) return;
+      const suffix = (el.textContent || "").replace(/[0-9.,]/g, "");
+      const isK = suffix.includes("k") || (el.textContent || "").includes("k");
+      const dur = 700;
+      const t0 = performance.now();
+      const step = (t) => {
+        const p = Math.min(1, (t - t0) / dur);
+        const ease = 1 - Math.pow(1 - p, 3);
+        const val = Math.round(end * ease);
+        el.textContent = isK ? val + "k" : String(val);
+        if (p < 1) requestAnimationFrame(step);
+        else el.textContent = cards.find((x) => String(x.v).startsWith(raw))?.v ?? el.textContent;
+      };
+      requestAnimationFrame(step);
+    });
 
     // Memory list (what AI remembers about you)
     const dashBody = statGrid.parentElement;
@@ -2256,6 +2362,8 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1"/><path d="M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"/></svg>', label: "Export chat as JSON", hint: "", run: () => exportChat("json") },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h2M8 17h4M14 13h2M14 17h2"/></svg>', label: "Save chat as PDF", hint: "print", run: () => exportChat("pdf") },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', label: "Copy share link for this chat", hint: "", run: () => shareChatLink() },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>', label: "Toggle focus mode (hide sidebar)", hint: "Ctrl+Shift+Z", run: () => { const b = $("#focusBtn"); b && b.click(); } },
+      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>', label: "Search in this chat", hint: "Ctrl+F", run: () => { const b = $("#chatSearchBtn"); b && b.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>', label: "Raise creativity (more imaginative)", hint: "", run: () => { creativity = Math.min(100, creativity + 15); const tr = $("#tempRange"); if (tr) tr.value = creativity; const tv = $("#tempVal"); if (tv) tv.textContent = creativity; save(); toast("Creativity → " + creativity, "ok"); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>', label: "Lower creativity (more focused)", hint: "", run: () => { creativity = Math.max(0, creativity - 15); const tr = $("#tempRange"); if (tr) tr.value = creativity; const tv = $("#tempVal"); if (tv) tv.textContent = creativity; save(); toast("Creativity → " + creativity, "ok"); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>', label: "Replay welcome voice", hint: "", run: () => speakWelcome() },
@@ -2328,6 +2436,16 @@ print("POWERED BY SEA")`,
     if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "n") { e.preventDefault(); newChat(); return; }
     if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "w") { e.preventDefault(); setWeb(!webOn); return; }
     if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "v") { e.preventDefault(); setTts(!ttsOn); return; }
+    if (e.ctrlKey && !e.shiftKey && (e.key === "f" || e.key === "F")) {
+      const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+      if (!inField) { e.preventDefault(); const b = $("#chatSearchBtn"); b && b.click(); return; }
+    }
+    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      const b = $("#focusBtn");
+      b && b.click();
+      return;
+    }
 
     if (cmdk.classList.contains("show")) {
       if (e.key === "ArrowDown") { e.preventDefault(); cmdkSel = Math.min(cmdkSel + 1, cmdkItems.length - 1); renderCmdk(); }
@@ -2674,6 +2792,7 @@ print("POWERED BY SEA")`,
       yieldCb = () => {};
       if (pending && pending.content && !pending.pending) {
         notifyReply("SEA AI replied", String(pending.content).slice(0, 120) + "…");
+        showSuggestions(String(pending.content || ""));
       }
       // re-render final state of last message (with sources if any)
       const last = messagesEl.lastElementChild;
@@ -2979,6 +3098,133 @@ print("POWERED BY SEA")`,
       save();
     });
   });
+
+  /* ---------- MEGA PACK 3: Focus mode, chat search, paste image, preview ---------- */
+  (() => {
+    const app = $("#app");
+    const focusBtn = $("#focusBtn");
+    if (focusBtn && app) {
+      focusBtn.addEventListener("click", () => {
+        const on = app.classList.toggle("focus-mode");
+        focusBtn.classList.toggle("active-tts", on);
+        focusBtn.setAttribute("aria-pressed", String(on));
+        toast(on ? "Focus mode ON — sidebar hidden (Ctrl+Shift+Z)" : "Focus mode OFF", "ok");
+      });
+    }
+
+    // Chat search (Ctrl+F)
+    const bar = $("#chatSearchBar");
+    const sin = $("#chatSearchInput");
+    const scount = $("#chatSearchCount");
+    const sclose = $("#chatSearchClose");
+    const sbtn = $("#chatSearchBtn");
+    let hits = [], hitI = 0;
+
+    function clearMarks() {
+      messagesEl.querySelectorAll("mark.chat-hit").forEach((m) => {
+        const p = m.parentNode;
+        p.replaceChild(document.createTextNode(m.textContent), m);
+        p.normalize();
+      });
+      hits = []; hitI = 0;
+      if (scount) scount.textContent = "";
+    }
+
+    function runSearch() {
+      clearMarks();
+      const q = (sin && sin.value || "").trim();
+      if (!q) return;
+      const walker = document.createTreeWalker(messagesEl, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) {
+        const n = walker.currentNode;
+        if (n.parentElement && n.parentElement.closest("mark,script,style")) continue;
+        if (n.nodeValue && n.nodeValue.toLowerCase().includes(q.toLowerCase())) nodes.push(n);
+      }
+      const ql = q.toLowerCase();
+      nodes.forEach((n) => {
+        const text = n.nodeValue;
+        const frag = document.createDocumentFragment();
+        let i = 0, idx;
+        const low = text.toLowerCase();
+        while ((idx = low.indexOf(ql, i)) !== -1) {
+          if (idx > i) frag.appendChild(document.createTextNode(text.slice(i, idx)));
+          const mark = document.createElement("mark");
+          mark.className = "chat-hit";
+          mark.textContent = text.slice(idx, idx + q.length);
+          frag.appendChild(mark);
+          i = idx + q.length;
+        }
+        if (i < text.length) frag.appendChild(document.createTextNode(text.slice(i)));
+        n.parentNode.replaceChild(frag, n);
+      });
+      hits = Array.from(messagesEl.querySelectorAll("mark.chat-hit"));
+      hitI = 0;
+      if (scount) scount.textContent = hits.length ? `1/${hits.length}` : "0";
+      if (hits[0]) {
+        hits[0].classList.add("cur");
+        hits[0].scrollIntoView({ block: "center", behavior: "smooth" });
+      } else if (scount) scount.textContent = "0 found";
+    }
+
+    function openSearch() {
+      if (!bar) return;
+      bar.classList.remove("hidden");
+      sin && sin.focus();
+      sin && sin.select();
+    }
+    function closeSearch() {
+      if (!bar) return;
+      bar.classList.add("hidden");
+      clearMarks();
+      if (sin) sin.value = "";
+    }
+
+    sbtn && sbtn.addEventListener("click", openSearch);
+    sclose && sclose.addEventListener("click", closeSearch);
+    sin && sin.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (!hits.length) { runSearch(); return; }
+        hits[hitI] && hits[hitI].classList.remove("cur");
+        hitI = e.shiftKey ? (hitI - 1 + hits.length) % hits.length : (hitI + 1) % hits.length;
+        hits[hitI].classList.add("cur");
+        hits[hitI].scrollIntoView({ block: "center", behavior: "smooth" });
+        if (scount) scount.textContent = `${hitI + 1}/${hits.length}`;
+      } else if (e.key === "Escape") closeSearch();
+      else setTimeout(runSearch, 220);
+    });
+
+    // Paste image directly into chat
+    input.addEventListener("paste", (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const it of items) {
+        if (it.type && it.type.startsWith("image/")) {
+          const file = it.getAsFile();
+          if (file) { e.preventDefault(); readFile(file); }
+          return;
+        }
+      }
+    });
+
+    // Preview modal buttons
+    const pvRefresh = $("#previewRefresh");
+    const pvNew = $("#previewNew");
+    pvRefresh && pvRefresh.addEventListener("click", () => {
+      const f = $("#previewFrame");
+      if (f && previewSource) openCodePreview(previewSource);
+    });
+    pvNew && pvNew.addEventListener("click", () => {
+      if (!previewSource) return;
+      let doc = previewSource;
+      if (!/<html/i.test(previewSource)) {
+        doc = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${previewSource}</body></html>`;
+      }
+      const w = window.open("", "_blank");
+      if (w) { w.document.write(doc); w.document.close(); }
+    });
+  })();
 
   // Gallery
   const galleryBtn = $("#galleryBtn");
