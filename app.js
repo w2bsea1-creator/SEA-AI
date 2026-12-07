@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-59";
+  const SEA_BUILD = "20261205-60";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -4557,7 +4557,7 @@
         "ye": "yeh", "ghalat": "gahlat", "galat": "gahlat", "baitho": "bayto",
         "bohot": "bahoot", "bohat": "bahoot", "hua": "hooah",
         "qismat": "kismat", "tareeqa": "tareeka", "aqal": "akal", "qareeb": "kareeb",
-        "zyada": "ziyada", "ziada": "ziyada"
+        "zyada": "ziyada", "ziada": "ziyada", "kismat": "kisamat"
       };
       clean = clean.replace(/[A-Za-z][A-Za-z']*/g, (w) => {
         const r = PHON[w.toLowerCase()];

@@ -151,7 +151,7 @@ const server = http.createServer(async (req, res) => {
         try {
           const neural = await edgeTts.synth(q);
           if (neural && neural.length > 400) {
-            res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": neural.length, "Cache-Control": "public, max-age=604800, s-maxage=604800", "X-TTS-Source": "edge" });
+            res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": neural.length, "Cache-Control": "public, max-age=604800, s-maxage=604800", "X-TTS-Source": "edge", "X-TTS-Voice": edgeTts.DEFAULT_VOICE });
             res.end(neural);
             return;
           }

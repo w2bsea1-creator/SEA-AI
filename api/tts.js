@@ -19,6 +19,7 @@ module.exports = async (req, res) => {
           res.setHeader("Content-Length", neural.length);
           res.setHeader("Cache-Control", "public, max-age=604800, s-maxage=604800");
           res.setHeader("X-TTS-Source", "edge");
+          res.setHeader("X-TTS-Voice", edgeTts.DEFAULT_VOICE);
           res.status(200).end(neural);
           return;
         }
