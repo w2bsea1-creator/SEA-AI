@@ -4777,7 +4777,7 @@ body.theme-obsidian{
   --panel:rgba(18,18,22,.7);
   --panel2:rgba(18,18,22,.7);
   --border:rgba(251,191,36,.55);
-  background-image:radial-gradient(ellipse 70% 50% at 80% 20%, rgba(251,191,36,.22), transparent 60%), radial-gradient(ellipse 60% 50% at 15% 85%, rgba(255,255,255,.08), transparent 65%), linear-gradient(160deg, #0a0a0c, #141418 50%, #0c0c10) !important;
+  background-image:url("bg-obsidian.jpg") !important;
   background-size:cover !important;background-position:center !important;
   background-attachment:scroll !important;
 }
@@ -4840,7 +4840,7 @@ body.theme-neon{
   --panel:rgba(30,10,50,.68);
   --panel2:rgba(30,10,50,.68);
   --border:rgba(192,132,252,.55);
-  background-image:radial-gradient(ellipse 60% 50% at 20% 30%, rgba(168,85,247,.4), transparent 60%), radial-gradient(ellipse 55% 45% at 85% 70%, rgba(236,72,153,.32), transparent 65%), radial-gradient(ellipse 50% 40% at 50% 10%, rgba(34,211,238,.25), transparent 70%), linear-gradient(160deg, #12081f, #1a0a2e 55%, #0d0618) !important;
+  background-image:url("bg-neon.jpg") !important;
   background-size:cover !important;background-position:center !important;
   background-attachment:scroll !important;
 }
@@ -4903,7 +4903,7 @@ body.theme-midnight{
   --panel:rgba(8,20,38,.7);
   --panel2:rgba(8,20,38,.7);
   --border:rgba(56,189,248,.5);
-  background-image:radial-gradient(ellipse 70% 55% at 75% 25%, rgba(59,130,246,.3), transparent 60%), radial-gradient(ellipse 55% 45% at 20% 80%, rgba(14,165,233,.22), transparent 65%), linear-gradient(160deg, #040d1a, #0a1628 50%, #050a14) !important;
+  background-image:url("bg-midnight.jpg") !important;
   background-size:cover !important;background-position:center !important;
   background-attachment:scroll !important;
 }
@@ -4966,7 +4966,7 @@ body.theme-crimson{
   --panel:rgba(40,8,12,.7);
   --panel2:rgba(40,8,12,.7);
   --border:rgba(248,113,113,.5);
-  background-image:radial-gradient(ellipse 65% 50% at 80% 80%, rgba(220,38,38,.35), transparent 60%), radial-gradient(ellipse 55% 45% at 15% 25%, rgba(127,29,29,.4), transparent 65%), linear-gradient(160deg, #120508, #1c080c 50%, #0e0406) !important;
+  background-image:url("bg-crimson.jpg") !important;
   background-size:cover !important;background-position:center !important;
   background-attachment:scroll !important;
 }
