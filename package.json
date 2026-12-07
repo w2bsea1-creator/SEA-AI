@@ -7,10 +7,18 @@
     "dev": "node server.js",
     "build": "echo 'no build — static site'"
   },
-  "keywords": ["ai", "chat", "sea-ai", "assistant"],
+  "keywords": [
+    "ai",
+    "chat",
+    "sea-ai",
+    "assistant"
+  ],
   "author": "SEA",
   "license": "MIT",
   "engines": {
     "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
   }
 }
