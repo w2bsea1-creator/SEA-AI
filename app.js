@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-56";
+  const SEA_BUILD = "20261205-57";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -4396,15 +4396,34 @@
     try {
       window.speechSynthesis.cancel();
       // strip markdown/code for natural speech
-      const clean = text
+      let clean = text
         .replace(/```[\s\S]*?```/g, " code block omitted ")
         .replace(/`([^`]+)`/g, "$1")
         .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
         .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
         .replace(/[#*_>~]/g, "")
         .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 1200);
+        .trim();
+      // never speak emojis/symbols (TTS reads them out as words)
+      clean = clean.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}\u{203C}\u{2049}\u{200D}\u{FE0F}\u{20E3}\u00A9\u00AE\u2122]/gu, " ");
+      // Roman Urdu -> phonetic English so the voice says words like a real person
+      const PHON = {
+        "hai": "hay", "hain": "hayn", "mein": "mayn",
+        "theek": "teek", "thik": "teek", "thoda": "toda", "tha": "tah", "thi": "tee",
+        "acha": "achah", "achha": "achah", "accha": "achah",
+        "bhai": "bhey",
+        "kaise": "kaysay", "kaisay": "kaysay", "kaisa": "kaysa", "kaisi": "kaysi",
+        "nahi": "nayhee", "nahin": "nayheen",
+        "phir": "pir", "gaya": "gayah", "gaye": "gayay",
+        "bahut": "bahoot", "saath": "saat", "waqt": "vaqt", "kaun": "kawn",
+        "ye": "yeh", "ghalat": "gahlat", "galat": "gahlat", "baitho": "bayto"
+      };
+      clean = clean.replace(/[A-Za-z][A-Za-z']*/g, (w) => {
+        const r = PHON[w.toLowerCase()];
+        if (!r) return w;
+        return (w[0] === w[0].toUpperCase() && w[0] !== w[0].toLowerCase()) ? r[0].toUpperCase() + r.slice(1) : r;
+      });
+      clean = clean.replace(/\s+/g, " ").trim().slice(0, 1200);
       const u = new SpeechSynthesisUtterance(clean);
       u.rate = 1.0;
       u.pitch = 1.05;
@@ -4532,11 +4551,10 @@
     }
   }
 
-  function enterApp(withVoice = true) {
+  function enterApp() {
     splash.classList.add("hide");
     splash.setAttribute("aria-hidden", "true");
     try { sessionStorage.setItem("sea_ai_splash", "1"); } catch (_) {}
-    if (withVoice) speakWelcome();
     setTimeout(() => input.focus(), 400);
   }
 
@@ -5917,24 +5935,17 @@ print("POWERED BY SEA")`,
   }
 
   /* ---------- Events ---------- */
-  enterBtn.addEventListener("click", (e) => { e.stopPropagation(); enterApp(true); });
-  splash.addEventListener("click", () => { if (!welcomed) { speakWelcome(); } enterApp(false); });
+  enterBtn.addEventListener("click", (e) => { e.stopPropagation(); enterApp(); });
+  splash.addEventListener("click", () => enterApp());
 
   // Splash already skipped this session (return from download/about) → do NOT replay
   const splashActive = !splash.classList.contains("hide");
 
   if (splashActive) {
-    // If user doesn't tap, auto-enter after 3.2s and speak anyway
+    // If user doesn't tap, auto-enter after 3.2s (welcome voice fully removed — never auto-speak)
     setTimeout(() => {
-      if (!splash.classList.contains("hide")) enterApp(true);
+      if (!splash.classList.contains("hide")) enterApp();
     }, 3200);
-
-    // First interaction anywhere also triggers voice (mobile autoplay safety)
-    const firstTouch = () => {
-      if (!welcomed) speakWelcome();
-      window.removeEventListener("pointerdown", firstTouch);
-    };
-    window.addEventListener("pointerdown", firstTouch);
   } else {
     // Mark session as welcomed so replay-on-return never fires
     try { sessionStorage.setItem("sea_ai_splash", "1"); } catch (_) {}
