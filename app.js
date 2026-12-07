@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-53";
+  const SEA_BUILD = "20261205-54";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1719,22 +1719,26 @@
   }
 
   /* ---------- Two-stage UI morph: Normal → Ghost → Ultra (v40) ---------- */
-  const MORPH_NAMES = ["Normal UI", "🌊 Sea Theme", "🔥 Fire", "❄️ Ice", "⛈️ Storm", "🪐 Galaxy", "🌸 Sakura", "🎨 Custom Studio"];
-  const THEME_CLASSES = ["theme-sea","theme-fire","theme-ice","theme-storm","theme-galaxy","theme-sakura"];
+  const MORPH_NAMES = ["Normal UI", "🌊 Sea Theme", "🔥 Fire", "❄️ Ice", "⛈️ Storm", "🪐 Galaxy", "🌸 Sakura",
+    "🌅 Anime Sunset", "🌵 Desert Dunes", "🌲 Emerald Forest", "🌫️ Misty Mountains", " Pink Clouds",
+    "🖤 Obsidian Lux", "🟣 Neon Purple", "🔵 Midnight Blue", "🎋 Bamboo Zen", "🔴 Crimson", "🎨 Custom Studio"];
+  const THEME_CLASSES = ["theme-sea","theme-fire","theme-ice","theme-storm","theme-galaxy","theme-sakura",
+    "theme-sunset","theme-desert","theme-forest","theme-misty","theme-clouds",
+    "theme-obsidian","theme-neon","theme-midnight","theme-bamboo","theme-crimson"];
   function applyMorph(level, silent) {
-    uiMorph = ((level % 8) + 8) % 8;
+    uiMorph = ((level % 18) + 18) % 18;
     const b = document.body;
     THEME_CLASSES.forEach((cls, i) => b.classList.toggle(cls, uiMorph === i + 1));
-    b.classList.toggle("theme-custom", uiMorph === 7);
+    b.classList.toggle("theme-custom", uiMorph === 17);
     b.classList.remove("theme-ghost", "theme-ocean");
     // edit-mode outline only inside Custom Studio
     try {
-      if (uiMorph === 7) cpEnterEdit(); else cpLeaveEdit();
+      if (uiMorph === 17) cpEnterEdit(); else cpLeaveEdit();
     } catch (_) {}
     // floating energy orbs (ultra only)
     try {
       let orbs = document.getElementById("morphOrbs");
-      if (uiMorph === 5) {
+      if (uiMorph === 5 || uiMorph === 13) {
         if (!orbs) {
           orbs = document.createElement("div");
           orbs.id = "morphOrbs";
@@ -1746,7 +1750,7 @@
     } catch (_) {}
     // custom studio: open panel on enter; FAB when closed
     try {
-      if (uiMorph === 7) {
+      if (uiMorph === 17) {
         cpSetPanel(true);
       } else {
         const cp = document.getElementById("customPanel");
@@ -2075,7 +2079,7 @@
     });
 
     document.addEventListener("pointerdown", (e) => {
-      if (uiMorph !== 7) return;
+      if (uiMorph !== 17) return;
       const t = e.target.closest("[data-cp-el]");
       if (!t) return;
       if (e.target.closest(".custom-panel")) return;
@@ -2225,7 +2229,7 @@
       p.classList.toggle("hidden", !open);
       p.setAttribute("aria-hidden", String(!open));
     }
-    if (fab) fab.classList.toggle("hidden", !open || uiMorph !== 7);
+    if (fab) fab.classList.toggle("hidden", !open || uiMorph !== 17);
     if (open) {
       document.body.classList.add("cp-editing");
       cpRenderList();
@@ -2239,7 +2243,7 @@
   let bgDrag = null;
   function cpBindBgDrag() {
     document.addEventListener("pointerdown", (e) => {
-      if (uiMorph !== 7 || !document.body.classList.contains("cp-bg-drag")) return;
+      if (uiMorph !== 17 || !document.body.classList.contains("cp-bg-drag")) return;
       if (e.target.closest(".custom-panel") || e.target.closest("[data-cp-el]")) return;
       if (e.target.closest("input,textarea,select,button,a")) return;
       bgDrag = { x: e.clientX, y: e.clientY, bx: cpState.bgX || 50, by: cpState.bgY || 50, moved: false };
@@ -2361,7 +2365,7 @@
     // restore persisted morph (0..3)
     try {
       const saved = parseInt(localStorage.getItem("sea_ai_morph_v1") || "0", 10);
-      if (saved >= 1 && saved <= 7) applyMorph(saved, true);
+      if (saved >= 1 && saved <= 17) applyMorph(saved, true);
     } catch (_) {}
     bindCustomStudio();
     try { if (localStorage.getItem("sea_ai_hud_v1") === "1") { hudOn = false; setHud(true); } } catch (_) {}
