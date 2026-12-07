@@ -1271,7 +1271,6 @@ h3 .ic{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--a1) 50%,transparent))}
   animation-duration:3.8s;
 }
 @keyframes waveSlide{from{transform:translateX(0)}to{transform:translateX(-80px)}}
-@keyframes waveBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 .gen-steps{display:flex;flex-direction:column;gap:6px;align-items:center}
 .gen-step{
   font-size:13px;color:var(--muted);opacity:.35;letter-spacing:.4px;
@@ -3328,8 +3327,8 @@ pre{max-width:100%}
 }
 
 
-/* ================= TWO-STAGE UI MORPH: GHOST → ULTRA (v40) ================= */
-/* body.theme-ghost = stage 1 · body.theme-ocean = stage 2 (implies ghost) */
+/* ================= UI MORPH: shared stage styles ================= */
+/* legacy ghost/ocean stages kept for saved-state compatibility */
 
 /* ---------- shared morph button ---------- */
 .morph-btn{
@@ -3355,10 +3354,6 @@ body.theme-ocean .morph-btn{
 @keyframes morphPulseOcean{
   0%,100%{box-shadow:0 0 12px rgba(45,212,191,.45)}
   50%{box-shadow:0 0 26px rgba(16,185,129,.7), 0 0 42px rgba(6,182,212,.45)}
-}
-@keyframes morphPulse{
-  0%,100%{box-shadow:0 0 12px rgba(236,72,153,.45)}
-  50%{box-shadow:0 0 26px rgba(34,211,238,.7), 0 0 40px rgba(236,72,153,.4)}
 }
 
 /* ============================================================

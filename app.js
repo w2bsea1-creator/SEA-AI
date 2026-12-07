@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-55";
+  const SEA_BUILD = "20261205-56";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -89,7 +89,7 @@
   const LS_CHAINS = "sea_ai_chains_v1";
   const LS_HERO = "sea_ai_hero_v1";
   let agentOn = false;      // Mega Pack 7: agent mode
-  let uiMorph = 0;          // v40: 0=normal · 1=ghost · 2=ultra
+  let uiMorph = 0;          // 0=normal · 1-16=themes · 17=custom studio
   let rlUntil = 0;          // v38: free-tier cooldown end (ms epoch)
   let rlSecs = 45;          // v38: cooldown length in seconds
   let rlProxyUntil = 0;     // v38: /api/ask (Vercel IP) rate-limited — prefer direct next
@@ -1718,7 +1718,7 @@
     }
   }
 
-  /* ---------- Two-stage UI morph: Normal → Ghost → Ultra (v40) ---------- */
+  /* ---------- UI morph cycle: 16 themes + Custom Studio ---------- */
   const MORPH_NAMES = ["Normal UI", "🌊 Sea Theme", "🔥 Fire", "❄️ Ice", "⛈️ Storm", "🪐 Galaxy", "🌸 Sakura",
     "🌅 Anime Sunset", "🌵 Desert Dunes", "🌲 Emerald Forest", "🌫️ Misty Mountains", " Pink Clouds",
     "🖤 Obsidian Lux", "🟣 Neon Purple", "🔵 Midnight Blue", "🎋 Bamboo Zen", "🔴 Crimson", "🎨 Custom Studio"];
@@ -1735,7 +1735,7 @@
     try {
       if (uiMorph === 17) cpEnterEdit(); else cpLeaveEdit();
     } catch (_) {}
-    // floating energy orbs (ultra only)
+    // floating energy orbs (galaxy + neon only)
     try {
       let orbs = document.getElementById("morphOrbs");
       if (uiMorph === 5 || uiMorph === 13) {

@@ -163,6 +163,15 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
+server.on("error", (err) => {
+  if (err && err.code === "EADDRINUSE") {
+    console.error(`Port ${PORT} already in use — stop the old server first, then retry.`);
+    process.exit(1);
+  }
+  console.error("Server error:", err && err.message ? err.message : err);
+  process.exit(1);
+});
+
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`🌊 SEA AI server → http://0.0.0.0:${PORT}`);
 });
