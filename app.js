@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-57";
+  const SEA_BUILD = "20261205-58";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -102,6 +102,12 @@
   let abortCtrl = null;
   let welcomed = false;
   let ttsOn = false;
+  let ttsAudio = null;        // current <audio> element (smooth mp3 path)
+  let ttsKeepAlive = null;    // Chrome resume() keep-alive timer (browser path)
+  let ttsPendingEnd = null;   // pending onend of current speech (fired on stop)
+  let ttsProxyFails = 0;      // consecutive /api/tts failures
+  let ttsProxyCoolUntil = 0;  // cooldown before retrying mp3 path
+  let ttsGen = 0;             // generation counter — invalidates stale callbacks
   let creativity = 70;
   let folderFilter = ""; // "" = all
   let projectFilter = ""; // "" = all (MEGA PACK 5)
@@ -4390,11 +4396,143 @@
     window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
   }
 
+  /* ---------- TTS engine: smooth mp3 voice (server proxy) + browser fallback ---------- */
+  function ttsStopAll() {
+    ttsGen++;
+    try {
+      if (ttsAudio) { ttsAudio.onended = null; ttsAudio.onerror = null; ttsAudio.pause(); ttsAudio.src = ""; }
+    } catch (_) {}
+    ttsAudio = null;
+    if (ttsKeepAlive) { clearInterval(ttsKeepAlive); ttsKeepAlive = null; }
+    if ("speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch (_) {} }
+    if (ttsPendingEnd) { const f = ttsPendingEnd; ttsPendingEnd = null; try { f(); } catch (_) {} }
+  }
+
+  function ttsPickVoice() {
+    try {
+      const voices = window.speechSynthesis.getVoices() || [];
+      return (
+        voices.find((v) => /^en/i.test(v.lang) && /natural|neural|aria|jenny|ava|sonia|libby/i.test(v.name)) ||
+        voices.find((v) => /^en/i.test(v.lang) && /google us english|google uk english female/i.test(v.name)) ||
+        voices.find((v) => /^en/i.test(v.lang) && /female|zira|samantha/i.test(v.name)) ||
+        voices.find((v) => /^en/i.test(v.lang) && /google/i.test(v.name)) ||
+        voices.find((v) => /^en/i.test(v.lang))
+      );
+    } catch (_) { return null; }
+  }
+
+  // split text into sentence-aligned chunks (Google TTS limit ~200 chars)
+  function ttsChunk(text, max) {
+    const parts = text.match(/[^.!?…]+[.!?…]*\s*|[^.!?…]+$/g) || [text];
+    const out = [];
+    let cur = "";
+    for (let q of parts) {
+      q = (q || "").trim();
+      if (!q) continue;
+      if ((cur + " " + q).trim().length <= max) { cur = (cur + " " + q).trim(); continue; }
+      if (cur) { out.push(cur); cur = ""; }
+      while (q.length > max) {
+        let cut = q.lastIndexOf(" ", max);
+        if (cut < 40) cut = max;
+        out.push(q.slice(0, cut).trim());
+        q = q.slice(cut).trim();
+      }
+      cur = q;
+    }
+    if (cur) out.push(cur);
+    return out.length ? out : [text.slice(0, max)];
+  }
+
+  // Browser speech path — sentence chunks queued back-to-back + resume() keep-alive
+  // (kills the Chrome "speaks a bit, then pauses" bug — no more ruk-ruk)
+  function ttsBrowserSpeak(clean, onend) {
+    if (!("speechSynthesis" in window)) { if (onend) setTimeout(onend, 60); return; }
+    const chunks = ttsChunk(clean, 180);
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+    let done = false;
+    const fire = () => {
+      if (done) return;
+      done = true;
+      if (ttsKeepAlive) { clearInterval(ttsKeepAlive); ttsKeepAlive = null; }
+      if (ttsPendingEnd === fire) ttsPendingEnd = null;
+      if (onend) onend();
+    };
+    ttsPendingEnd = fire;
+    const guard = setTimeout(fire, Math.max(9000, clean.length * 80 + 6000));
+    const voice = ttsPickVoice();
+    chunks.forEach((c, i) => {
+      const u = new SpeechSynthesisUtterance(c);
+      u.rate = 1.0;
+      u.pitch = 1.05;
+      u.lang = "en-US";
+      if (voice) u.voice = voice;
+      if (i === chunks.length - 1) {
+        u.onend = () => { clearTimeout(guard); fire(); };
+        u.onerror = () => { clearTimeout(guard); fire(); };
+      }
+      window.speechSynthesis.speak(u);
+    });
+    if (!ttsKeepAlive) {
+      ttsKeepAlive = setInterval(() => {
+        try { if (window.speechSynthesis.speaking) window.speechSynthesis.resume(); } catch (_) {}
+      }, 8000);
+    }
+  }
+
+  // Smooth mp3 path — prefetch all chunks from /api/tts, then play them back-to-back
+  function ttsAudioSpeak(clean, onend, onFail, gen) {
+    const chunks = ttsChunk(clean, 180);
+    Promise.all(
+      chunks.map((c) =>
+        fetch("/api/tts?q=" + encodeURIComponent(c), { cache: "force-cache" })
+          .then((r) => { if (!r.ok) throw new Error("tts " + r.status); return r.blob(); })
+      )
+    )
+      .then((blobs) => {
+        if (gen !== ttsGen) return;
+        ttsProxyFails = 0;
+        let idx = 0;
+        let cur = null;
+        let done = false;
+        let guard = null;
+        const fire = () => {
+          if (done) return;
+          done = true;
+          if (guard) clearTimeout(guard);
+          if (ttsPendingEnd === fire) ttsPendingEnd = null;
+          try { if (cur) { cur.onended = null; cur.onerror = null; cur.pause(); URL.revokeObjectURL(cur.src); } } catch (_) {}
+          if (onend) onend();
+        };
+        ttsPendingEnd = fire;
+        guard = setTimeout(fire, Math.max(15000, clean.length * 80 + 12000));
+        const fallbackRest = (from) => {
+          if (guard) clearTimeout(guard);
+          try { ttsBrowserSpeak(chunks.slice(from).join(" "), onend); } catch (_) { fire(); }
+        };
+        const next = () => {
+          if (gen !== ttsGen || done) return;
+          if (idx >= blobs.length) { fire(); return; }
+          try { if (cur) { cur.onended = null; cur.onerror = null; URL.revokeObjectURL(cur.src); } } catch (_) {}
+          const a = new Audio(URL.createObjectURL(blobs[idx]));
+          cur = a;
+          ttsAudio = a;
+          const at = idx;
+          idx++;
+          a.onended = next;
+          a.onerror = () => { if (gen !== ttsGen) return; fallbackRest(at); };
+          a.play().catch(() => { if (gen !== ttsGen) return; fallbackRest(at); });
+        };
+        next();
+      })
+      .catch(() => { if (gen === ttsGen) onFail(); });
+  }
+
   /* ---------- TTS: AI replies spoken aloud ---------- */
   function speakIfOn(text, onend) {
-    if (!ttsOn || !("speechSynthesis" in window) || !text) { if (onend) setTimeout(onend, 60); return; }
+    if (!ttsOn || !text) { if (onend) setTimeout(onend, 60); return; }
     try {
-      window.speechSynthesis.cancel();
+      ttsStopAll();
+      const gen = ttsGen;
       // strip markdown/code for natural speech
       let clean = text
         .replace(/```[\s\S]*?```/g, " code block omitted ")
@@ -4416,7 +4554,10 @@
         "nahi": "nayhee", "nahin": "nayheen",
         "phir": "pir", "gaya": "gayah", "gaye": "gayay",
         "bahut": "bahoot", "saath": "saat", "waqt": "vaqt", "kaun": "kawn",
-        "ye": "yeh", "ghalat": "gahlat", "galat": "gahlat", "baitho": "bayto"
+        "ye": "yeh", "ghalat": "gahlat", "galat": "gahlat", "baitho": "bayto",
+        "bohot": "bahoot", "bohat": "bahoot", "hua": "hooah",
+        "qismat": "kismat", "tareeqa": "tareeka", "aqal": "akal", "qareeb": "kareeb",
+        "zyada": "ziyada", "ziada": "ziyada"
       };
       clean = clean.replace(/[A-Za-z][A-Za-z']*/g, (w) => {
         const r = PHON[w.toLowerCase()];
@@ -4424,23 +4565,21 @@
         return (w[0] === w[0].toUpperCase() && w[0] !== w[0].toLowerCase()) ? r[0].toUpperCase() + r.slice(1) : r;
       });
       clean = clean.replace(/\s+/g, " ").trim().slice(0, 1200);
-      const u = new SpeechSynthesisUtterance(clean);
-      u.rate = 1.0;
-      u.pitch = 1.05;
-      const voices = window.speechSynthesis.getVoices();
-      const pref =
-        voices.find((v) => /en[-_](US|GB)/i.test(v.lang) && /female|zira|samantha/i.test(v.name)) ||
-        voices.find((v) => /^en/i.test(v.lang) && /google/i.test(v.name)) ||
-        voices.find((v) => /^en/i.test(v.lang));
-      if (pref) u.voice = pref;
-      if (onend) {
-        let done = false;
-        const fire = () => { if (!done) { done = true; onend(); } };
-        u.onend = fire;
-        u.onerror = fire;
-        setTimeout(fire, Math.min(15000, Math.max(5000, clean.length * 65)));
-      }
-      window.speechSynthesis.speak(u);
+      if (!clean) { if (onend) setTimeout(onend, 60); return; }
+      const startBrowser = () => {
+        if (gen !== ttsGen) return;
+        if ("speechSynthesis" in window) ttsBrowserSpeak(clean, onend);
+        else if (onend) setTimeout(onend, 60);
+      };
+      const onProxyFail = () => {
+        if (gen !== ttsGen) return;
+        ttsProxyFails++;
+        if (ttsProxyFails >= 3) ttsProxyCoolUntil = Date.now() + 60000;
+        startBrowser();
+      };
+      // smooth mp3 first; after 3 fails cool down for 60s, then browser voice
+      if (ttsProxyFails >= 3 && Date.now() < ttsProxyCoolUntil) { startBrowser(); return; }
+      ttsAudioSpeak(clean, onend, onProxyFail, gen);
     } catch (_) { if (onend) onend(); }
   }
 
@@ -4451,7 +4590,7 @@
     ttsBtn.title = "AI voice: " + (on ? "ON" : "OFF");
     ttsBtn.querySelector(".ic-vol-on").style.display = on ? "block" : "none";
     ttsBtn.querySelector(".ic-vol-off").style.display = on ? "none" : "block";
-    if (!on && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    if (!on) ttsStopAll();
     save();
     toast(on ? "AI voice ON — replies will be spoken" : "AI voice OFF", on ? "ok" : "");
   }
@@ -4774,7 +4913,7 @@
     callOverlay.classList.add("hidden");
     callOverlay.setAttribute("aria-hidden", "true");
     callOverlay.classList.remove("listening");
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    ttsStopAll();
     toast(`Call ended · ${callTimer.textContent}`, "");
   }
 
