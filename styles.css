@@ -3343,6 +3343,15 @@ pre{max-width:100%}
   transform:translateY(-1px) rotate(-8deg);
   filter:brightness(1.08);
 }
+/* chat export = green bubble (distinct from phone app-download) */
+#exportBtn{
+  background:linear-gradient(135deg, rgba(52,211,153,.16), rgba(16,185,129,.16));
+  border-color:rgba(52,211,153,.45);
+}
+#exportBtn:hover{
+  background:linear-gradient(135deg, rgba(52,211,153,.32), rgba(16,185,129,.32));
+  box-shadow:0 0 16px rgba(52,211,153,.35);
+}
 /* magic prompt = gold star (visually distinct from rainbow theme palette) */
 #magicBtn{
   background:linear-gradient(135deg, rgba(251,191,36,.16), rgba(245,158,11,.16));

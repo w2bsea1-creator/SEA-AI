@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261205-63" />
+  <link rel="stylesheet" href="styles.css?v=20261205-64" />
 </head>
 <body>
 
@@ -254,11 +254,11 @@
         </button>
         </div>
         <div class="tb-cluster" role="group" aria-label="Export & save">
-          <button id="exportBtn" class="icon-btn" title="Export chat" aria-label="Export chat">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <button id="exportBtn" class="icon-btn" title="Export this chat (Markdown / Text / JSON / PDF)" aria-label="Export chat">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7.5v5.5"/><path d="m9.5 10.5 2.5 2.5 2.5-2.5"/></svg>
         </button>
-          <button id="dlTopBtn" class="icon-btn dl-top" title="Download SEA AI app" aria-label="Download SEA AI app">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          <button id="dlTopBtn" class="icon-btn dl-top" title="Download the SEA AI app" aria-label="Download SEA AI app">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M12 7v5"/><path d="m9.5 9.5 2.5 2.5 2.5-2.5"/><path d="M10.5 18.5h3"/></svg>
         </button>
         </div>
         <div class="tb-cluster" role="group" aria-label="Workspace tools">
@@ -881,7 +881,7 @@ console.log("POWERED BY SEA");</textarea>
   <script>
 /* Auto-reload once when app.js build changes (kills stale SW/HTTP cache) */
 (function () {
-  var BUILD = "20261205-63";
+  var BUILD = "20261205-64";
   try {
     var prev = localStorage.getItem("sea_build");
     if (prev && prev !== BUILD) {
@@ -983,7 +983,7 @@ console.log("POWERED BY SEA");</textarea>
   <button id="cpReopen" class="cp-reopen hidden" type="button" aria-label="Open Customise your AI" title="Customise your AI">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>
   </button>
-<script src="app.js?v=20261205-63"></script>
+<script src="app.js?v=20261205-64"></script>
   <script>
     // PWA: register service worker
     if ("serviceWorker" in navigator) {
