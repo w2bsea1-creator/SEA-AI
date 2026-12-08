@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-66";
+  const SEA_BUILD = "20261205-67";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -1604,18 +1604,26 @@
       if (!fade) { fade = document.createElement("div"); fade.id = "themeFade"; fade.setAttribute("aria-hidden", "true"); document.body.appendChild(fade); }
       if (!sweep) { sweep = document.createElement("div"); sweep.id = "themeSweep"; sweep.setAttribute("aria-hidden", "true"); document.body.appendChild(sweep); }
       clearTimeout(seaThemeWipe._t);
+      fade.classList.remove("fade", "cover");
       if (oldBg) {
+        // 1) instant cover with OLD theme  2) transition to transparent  3) cleanup -> fully hidden
         fade.style.backgroundImage = oldBg;
-        fade.style.opacity = "1";
-        fade.classList.remove("out");
         void fade.offsetWidth;
-        requestAnimationFrame(() => { fade.classList.add("out"); });
-      } else { fade.style.opacity = "0"; }
+        fade.classList.add("cover");
+        void fade.offsetWidth;
+        fade.classList.add("fade");
+      } else {
+        fade.style.backgroundImage = "";
+      }
       sweep.classList.remove("go");
       void sweep.offsetWidth;
       sweep.classList.add("go");
       seaThemeWipe._t = setTimeout(() => {
-        try { fade.classList.remove("out"); fade.style.opacity = ""; sweep.classList.remove("go"); } catch (_) {}
+        try {
+          fade.classList.remove("cover", "fade");
+          fade.style.backgroundImage = "";
+          sweep.classList.remove("go");
+        } catch (_) {}
       }, 800);
     } catch (_) {}
   }
