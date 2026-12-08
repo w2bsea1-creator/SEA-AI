@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-65";
+  const SEA_BUILD = "20261205-66";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -871,6 +871,7 @@
   }
 
   function renderMessages() {
+    try { kalaStop(); } catch (_) {}
     messagesEl.innerHTML = "";
     const c = currentChat();
     const has = c && c.messages.length;
@@ -1366,25 +1367,359 @@
     toast("Live stats HUD: " + (hudOn ? "ON" : "OFF"), hudOn ? "ok" : "");
   }
 
-  /* ---------- FX canvas: particle burst ---------- */
+  /* ===== Crazy Pack v66: voice-reactive FX + karaoke + theme wipe + ripple (perf-safe) ===== */
+  const SEA_REDUCED = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; } })();
+
+  // Roman Urdu -> phonetic English (shared by speakIfOn + karaoke word matching)
+  const PHON_MAP = {
+    "hai": "hay", "hain": "hayn", "mein": "mayn",
+    "theek": "teek", "thik": "teek", "thoda": "toda", "tha": "tah", "thi": "tee",
+    "acha": "achah", "achha": "achah", "accha": "achah",
+    "bhai": "bhey",
+    "kaise": "kaysay", "kaisay": "kaysay", "kaisa": "kaysa", "kaisi": "kaysi",
+    "nahi": "nayhee", "nahin": "nayheen",
+    "phir": "pir", "gaya": "gayah", "gaye": "gayay",
+    "bahut": "bahoot", "saath": "saat", "waqt": "vaqt", "kaun": "kawn",
+    "ye": "yeh", "ghalat": "gahlat", "galat": "gahlat", "baitho": "bayto",
+    "bohot": "bahoot", "bohat": "bahoot", "hua": "hooah",
+    "qismat": "kismat", "tareeqa": "tareeka", "aqal": "akal", "qareeb": "kareeb",
+    "zyada": "ziyada", "ziada": "ziyada", "kismat": "kisamat"
+  };
+
+  /* ----- voice-reactive audio graph (analyser only while TTS plays) ----- */
+  let seaAudioCtx = null, seaAnalyser = null, seaSrcNode = null, seaFreq = null, seaTime = null;
+  let seaLive = false, seaRaf = 0;
+  function seaAttachAnalyser(audioEl) {
+    try {
+      if (!seaAudioCtx) seaAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (seaAudioCtx.state === "suspended") seaAudioCtx.resume();
+      if (seaSrcNode) { try { seaSrcNode.disconnect(); } catch (_) {} seaSrcNode = null; }
+      seaSrcNode = seaAudioCtx.createMediaElementSource(audioEl);
+      seaAnalyser = seaAudioCtx.createAnalyser();
+      seaAnalyser.fftSize = 256;
+      seaAnalyser.smoothingTimeConstant = 0.8;
+      seaSrcNode.connect(seaAnalyser);
+      seaAnalyser.connect(seaAudioCtx.destination);
+      seaFreq = new Uint8Array(seaAnalyser.frequencyBinCount);
+      seaTime = new Uint8Array(seaAnalyser.fftSize);
+    } catch (_) { seaAnalyser = null; }
+  }
+  function seaAmp() {
+    try {
+      if (seaAnalyser && seaFreq) {
+        seaAnalyser.getByteFrequencyData(seaFreq);
+        let s = 0; const n = Math.min(48, seaFreq.length);
+        for (let i = 0; i < n; i++) s += seaFreq[i];
+        return Math.min(1, (s / n / 255) * 1.7);
+      }
+    } catch (_) {}
+    const t = performance.now() * 0.001; // speech-like fake envelope (browser TTS)
+    return Math.max(0.05, 0.30 + 0.22 * Math.sin(t * 6.3) + 0.14 * Math.sin(t * 11.7 + 1.4) + 0.1 * Math.sin(t * 3.1 + 0.6));
+  }
+  function seaTimeArr() {
+    try { if (seaAnalyser && seaTime) { seaAnalyser.getByteTimeDomainData(seaTime); return seaTime; } } catch (_) {}
+    return null;
+  }
+  function seaFxStart() {
+    if (seaLive) return;
+    seaLive = true;
+    try { document.body.classList.add("sea-live"); } catch (_) {}
+    seaWave = true;
+    fxEnsureLoop();
+    if (!seaRaf) {
+      const eq = document.getElementById("seaEq");
+      const bars = eq ? eq.children : null;
+      const root = document.documentElement;
+      const loop = () => {
+        if (!seaLive) { seaRaf = 0; return; }
+        const a = seaAmp();
+        try { root.style.setProperty("--sea-amp", a.toFixed(3)); } catch (_) {}
+        if (bars) {
+          const st = seaAnalyser && seaFreq ? seaFreq : null;
+          for (let i = 0; i < bars.length; i++) {
+            let v;
+            if (st) v = st[8 + i * 7] / 255;
+            else v = 0.3 + 0.7 * Math.abs(Math.sin(performance.now() * 0.006 + i * 1.1));
+            bars[i].style.height = (5 + v * 20).toFixed(1) + "px";
+          }
+        }
+        if (KALA.on && KALA.mode === "time" && ttsAudio) {
+          try { kalaTick((KALA.accumMs || 0) / 1000 + (ttsAudio.currentTime || 0)); } catch (_) {}
+        }
+        seaRaf = requestAnimationFrame(loop);
+      };
+      seaRaf = requestAnimationFrame(loop);
+    }
+  }
+  function seaFxStop() {
+    seaLive = false;
+    seaWave = false;
+    if (seaRaf) { cancelAnimationFrame(seaRaf); seaRaf = 0; }
+    try { document.body.classList.remove("sea-live"); } catch (_) {}
+    try { document.documentElement.style.setProperty("--sea-amp", "0"); } catch (_) {}
+  }
+
+  /* ----- karaoke: word-by-word highlight synced to TTS ----- */
+  const KALA = { on: false, mode: "time", msg: null, dom: [], spans: [], spoken: [], chunkWords: [], off: [],
+    at: -1, accumMs: 0, lastIdx: -1, hl: null };
+  function kalaNorm(w) {
+    let x = String(w || "").toLowerCase().replace(/[^a-z0-9']/g, "");
+    const mapped = PHON_MAP[x];
+    return mapped || x;
+  }
+  function kalaStop() {
+    try {
+      if (KALA.spans.length) {
+        for (const sp of KALA.spans) {
+          if (!sp || !sp.parentNode) continue;
+          const parent = sp.parentNode;
+          parent.replaceChild(document.createTextNode(sp.textContent), sp);
+          if (parent.normalize) parent.normalize();
+        }
+      }
+      if (KALA.msg) KALA.msg.classList.remove("speaking");
+      if (KALA.hl) KALA.hl.classList.remove("kw-on");
+    } catch (_) {}
+    KALA.on = false; KALA.msg = null; KALA.dom = []; KALA.spans = []; KALA.spoken = [];
+    KALA.chunkWords = []; KALA.off = []; KALA.at = -1; KALA.accumMs = 0; KALA.lastIdx = -1; KALA.hl = null;
+  }
+  function kalaStart(msgEl) {
+    kalaStop();
+    try {
+      if (!msgEl || !msgEl.querySelector) return;
+      const bubble = msgEl.querySelector(".bubble");
+      if (!bubble) return;
+      const spans = [];
+      const walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          let p = n.parentElement;
+          while (p && p !== bubble) {
+            const t = p.tagName;
+            if (t === "PRE" || t === "CODE" || t === "BUTTON" || t === "A" || t === "SCRIPT" || t === "STYLE") return NodeFilter.FILTER_REJECT;
+            p = p.parentElement;
+          }
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      const wordRe = /^[A-Za-z0-9\u00C0-\u024F']+$/;
+      for (const node of nodes) {
+        const parts = node.nodeValue.split(/([A-Za-z0-9\u00C0-\u024F']+)/);
+        if (parts.length < 2) continue;
+        const frag = document.createDocumentFragment();
+        for (const part of parts) {
+          if (part && wordRe.test(part)) {
+            const sp = document.createElement("span");
+            sp.className = "kw";
+            sp.textContent = part;
+            frag.appendChild(sp);
+            spans.push({ sp: sp, n: kalaNorm(part) });
+          } else if (part) frag.appendChild(document.createTextNode(part));
+        }
+        if (node.parentNode) node.parentNode.replaceChild(frag, node);
+      }
+      KALA.msg = msgEl; KALA.dom = spans; KALA.on = true; KALA.mode = "time";
+      msgEl.classList.add("speaking");
+    } catch (_) { KALA.on = false; }
+  }
+  function kalaSetChunks(arr) {
+    if (!KALA.on) { KALA.chunkWords = []; KALA.off = []; return; }
+    try {
+      KALA.chunkWords = (arr || []).map((cw) => (cw || []).map((w) => [String(w[0] || ""), +w[1] || 0, +w[2] || 0]));
+      KALA.off = [];
+      let c = 0;
+      for (const cw of KALA.chunkWords) { KALA.off.push(c); c += cw.length; }
+      // spoken word sequence -> align to DOM spans (two-pointer, tolerant)
+      const spoken = [];
+      for (const cw of KALA.chunkWords) for (const w of cw) spoken.push(kalaNorm(w[0]));
+      KALA.spoken = spoken;
+      KALA.spans = new Array(spoken.length).fill(null);
+      const dom = KALA.dom;
+      let d = 0;
+      for (let i = 0; i < spoken.length && d < dom.length + 7; i++) {
+        const want = spoken[i];
+        if (!want) continue;
+        let found = -1;
+        for (let look = 0; look < 7 && d + look < dom.length; look++) {
+          if (dom[d + look].n === want) { found = d + look; break; }
+        }
+        if (found >= 0) { KALA.spans[i] = dom[found].sp; d = found + 1; }
+      }
+      KALA.lastIdx = -1;
+    } catch (_) {}
+  }
+  function kalaHi(gi) {
+    if (gi === KALA.lastIdx) return;
+    KALA.lastIdx = gi;
+    try {
+      if (KALA.hl) { KALA.hl.classList.remove("kw-on"); KALA.hl = null; }
+      const sp = KALA.spans[gi];
+      if (sp && sp.isConnected) { sp.classList.add("kw-on"); KALA.hl = sp; }
+    } catch (_) {}
+  }
+  function kalaTick(absSec) {
+    if (!KALA.on || KALA.at < 0) return;
+    const cw = KALA.chunkWords[KALA.at];
+    if (!cw || !cw.length) return;
+    const t = absSec * 1000 - KALA.accumMs;
+    let li = -1;
+    for (let i = 0; i < cw.length; i++) { if (cw[i][1] <= t) li = i; else break; }
+    if (li < 0) return;
+    kalaHi((KALA.off[KALA.at] || 0) + li);
+  }
+  function kalaBoundary(chunkIdx, charIndex, chunkText) {
+    if (!KALA.on || KALA.mode !== "char") return;
+    try {
+      const re = /[A-Za-z0-9\u00C0-\u024F']+/g;
+      let m, wi = -1;
+      while ((m = re.exec(chunkText || ""))) { if (m.index > charIndex) break; wi++; }
+      if (wi < 0) return;
+      kalaHi((KALA.off[chunkIdx] || 0) + wi);
+    } catch (_) {}
+  }
+  function kalaChunkSec(at) {
+    const cw = KALA.chunkWords[at];
+    if (cw && cw.length) { const l = cw[cw.length - 1]; return (l[1] + l[2]) / 1000 + 0.2; }
+    return 3;
+  }
+
+  /* ----- theme morph: crossfade wipe + rainbow sweep (opacity/transform only) ----- */
+  function seaSnapBg() {
+    try {
+      const cs = getComputedStyle(document.body);
+      const cb = getComputedStyle(document.body, "::before");
+      const parts = [];
+      if (cb.backgroundImage && cb.backgroundImage !== "none") parts.push(cb.backgroundImage);
+      if (cs.backgroundImage && cs.backgroundImage !== "none") parts.push(cs.backgroundImage);
+      return parts.join(",");
+    } catch (_) { return ""; }
+  }
+  function seaThemeWipe(oldBg) {
+    if (SEA_REDUCED) return;
+    try {
+      let fade = document.getElementById("themeFade");
+      let sweep = document.getElementById("themeSweep");
+      if (!fade) { fade = document.createElement("div"); fade.id = "themeFade"; fade.setAttribute("aria-hidden", "true"); document.body.appendChild(fade); }
+      if (!sweep) { sweep = document.createElement("div"); sweep.id = "themeSweep"; sweep.setAttribute("aria-hidden", "true"); document.body.appendChild(sweep); }
+      clearTimeout(seaThemeWipe._t);
+      if (oldBg) {
+        fade.style.backgroundImage = oldBg;
+        fade.style.opacity = "1";
+        fade.classList.remove("out");
+        void fade.offsetWidth;
+        requestAnimationFrame(() => { fade.classList.add("out"); });
+      } else { fade.style.opacity = "0"; }
+      sweep.classList.remove("go");
+      void sweep.offsetWidth;
+      sweep.classList.add("go");
+      seaThemeWipe._t = setTimeout(() => {
+        try { fade.classList.remove("out"); fade.style.opacity = ""; sweep.classList.remove("go"); } catch (_) {}
+      }, 800);
+    } catch (_) {}
+  }
+
+  /* ----- send button ripple (one-shot transform) ----- */
+  function sendRip() {
+    if (SEA_REDUCED) return;
+    try {
+      const b = document.getElementById("sendBtn");
+      if (!b) return;
+      const r = document.createElement("span");
+      r.className = "send-rip";
+      b.appendChild(r);
+      r.addEventListener("animationend", () => { try { r.remove(); } catch (_) {} }, { once: true });
+      setTimeout(() => { try { r.remove(); } catch (_) {} }, 900);
+    } catch (_) {}
+  }
+
+  /* ---------- FX canvas: particle burst + voice-reactive waveform (single shared loop) ---------- */
   let fxRaf = 0;
+  let fxParts = [];
+  let seaWave = false;
+  function fxEnsureLoop() {
+    if (fxRaf) return;
+    const cv = document.getElementById("fxCanvas");
+    if (!cv || !cv.parentElement) return;
+    const stage = cv.parentElement;
+    const tick = () => {
+      fxRaf = 0;
+      try {
+        const w = stage.clientWidth, h = stage.clientHeight;
+        if (!w || !h) { fxParts.length = 0; return; }
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        const ctx = cv.getContext("2d");
+        if (!ctx) return;
+        const drawing = seaWave || fxParts.length > 0;
+        if (!drawing) { ctx.clearRect(0, 0, w, h); return; }
+        ctx.clearRect(0, 0, w, h);
+        if (fxParts.length) {
+          for (const p of fxParts) {
+            if (p.life <= 0) continue;
+            p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.vx *= 0.985;
+            p.life -= p.decay;
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.c;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          fxParts = fxParts.filter((p) => p.life > 0);
+        }
+        if (seaWave) seaDrawWave(ctx, w, h);
+        if (seaWave || fxParts.length) fxRaf = requestAnimationFrame(tick);
+        else ctx.clearRect(0, 0, w, h);
+      } catch (_) { fxRaf = 0; }
+    };
+    fxRaf = requestAnimationFrame(tick);
+  }
+  function seaDrawWave(ctx, w, h) {
+    try {
+      const amp = seaAmp();
+      const y0 = h * 0.86;
+      const grd = ctx.createLinearGradient(0, 0, w, 0);
+      grd.addColorStop(0, "#22d3ee"); grd.addColorStop(0.5, "#a855f7"); grd.addColorStop(1, "#ec4899");
+      ctx.strokeStyle = grd;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.5 + Math.min(0.5, amp * 0.5);
+      ctx.beginPath();
+      const N = 90;
+      const td = seaTimeArr();
+      const now = performance.now();
+      for (let i = 0; i <= N; i++) {
+        const x = (i / N) * w;
+        let v;
+        if (td) v = (td[Math.floor((i / N) * (td.length - 1))] - 128) / 128;
+        else v = Math.sin(i * 0.5 + now * 0.011) * (0.2 + amp * 0.8) * Math.sin(i * 0.11 + now * 0.0035);
+        const y = y0 + v * (12 + amp * 46);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#7dd3fc";
+      for (let d = 0; d < 5; d++) {
+        const t = now * 0.00035 + d * 1.73;
+        const x = (Math.sin(t * (0.55 + d * 0.11)) * 0.5 + 0.5) * w;
+        const y = h * 0.93 - ((now * 0.02 * (0.5 + d * 0.18) + d * 150) % (h * 0.55));
+        ctx.globalAlpha = 0.12 + amp * 0.3;
+        ctx.beginPath(); ctx.arc(x, y, 1.5 + amp * 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } catch (_) {}
+  }
   function fxBurst(x, y, palette, count) {
     try {
       const cv = document.getElementById("fxCanvas");
-      if (!cv) return;
+      if (!cv || !cv.parentElement) return;
       const stage = cv.parentElement;
       const w = stage.clientWidth, h = stage.clientHeight;
       if (!w || !h) return;
-      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      const ctx = cv.getContext("2d");
-      if (!ctx) return;
       const cols = palette || ["#22d3ee", "#a855f7", "#ec4899", "#fbbf24"];
-      const parts = [];
       const n = Math.min(count || 36, 60);
       for (let i = 0; i < n; i++) {
         const ang = Math.random() * Math.PI * 2;
         const sp = 1.5 + Math.random() * 5;
-        parts.push({
+        fxParts.push({
           x, y,
           vx: Math.cos(ang) * sp,
           vy: Math.sin(ang) * sp - 1.5,
@@ -1394,27 +1729,8 @@
           c: cols[i % cols.length],
         });
       }
-      cancelAnimationFrame(fxRaf);
-      const tick = () => {
-        ctx.clearRect(0, 0, w, h);
-        let alive = 0;
-        for (const p of parts) {
-          if (p.life <= 0) continue;
-          alive++;
-          p.x += p.vx; p.y += p.vy;
-          p.vy += 0.12; p.vx *= 0.985;
-          p.life -= p.decay;
-          ctx.globalAlpha = Math.max(0, p.life);
-          ctx.fillStyle = p.c;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-        if (alive > 0) fxRaf = requestAnimationFrame(tick);
-        else ctx.clearRect(0, 0, w, h);
-      };
-      fxRaf = requestAnimationFrame(tick);
+      if (fxParts.length > 240) fxParts.splice(0, fxParts.length - 240);
+      fxEnsureLoop();
     } catch (_) {}
   }
   function sendBurst() {
@@ -1730,7 +2046,11 @@
     "theme-sunset","theme-desert","theme-forest","theme-misty","theme-clouds",
     "theme-obsidian","theme-neon","theme-midnight","theme-bamboo","theme-crimson"];
   function applyMorph(level, silent) {
+    const prevLevel = uiMorph;
     uiMorph = ((level % 18) + 18) % 18;
+    const morphWipe = !silent && prevLevel !== uiMorph;
+    let morphOldBg = "";
+    if (morphWipe) morphOldBg = seaSnapBg();
     const b = document.body;
     THEME_CLASSES.forEach((cls, i) => b.classList.toggle(cls, uiMorph === i + 1));
     b.classList.toggle("theme-custom", uiMorph === 17);
@@ -1775,6 +2095,7 @@
     } catch (_) {}
     try { localStorage.setItem("sea_ai_morph_v1", String(uiMorph)); } catch (_) {}
     if (!silent) toast("UI Transform → " + MORPH_NAMES[uiMorph], uiMorph === 0 ? "" : "ok");
+    if (morphWipe) seaThemeWipe(morphOldBg);
   }
   function cycleMorph() { applyMorph(uiMorph + 1); }
 
@@ -4372,6 +4693,8 @@
   /* ---------- TTS engine: smooth mp3 voice (server proxy) + browser fallback ---------- */
   function ttsStopAll() {
     ttsGen++;
+    try { kalaStop(); } catch (_) {}
+    try { seaFxStop(); } catch (_) {}
     try {
       if (ttsAudio) { ttsAudio.onended = null; ttsAudio.onerror = null; ttsAudio.pause(); ttsAudio.src = ""; }
     } catch (_) {}
@@ -4421,6 +4744,11 @@
   function ttsBrowserSpeak(clean, onend) {
     if (!("speechSynthesis" in window)) { if (onend) setTimeout(onend, 60); return; }
     const chunks = ttsChunk(clean, 180);
+    try {
+      kalaSetChunks(chunks.map((c) => (c.match(/[A-Za-z0-9\u00C0-\u024F']+/g) || []).map((w) => [w, 0, 0])));
+      KALA.mode = "char";
+      seaFxStart();
+    } catch (_) {}
     try { window.speechSynthesis.cancel(); } catch (_) {}
     let done = false;
     const fire = () => {
@@ -4439,6 +4767,11 @@
       u.pitch = 1.05;
       u.lang = "en-US";
       if (voice) u.voice = voice;
+      u.onboundary = (e) => {
+        try {
+          if (KALA.mode === "char" && e && (e.name === "word" || typeof e.charIndex === "number")) kalaBoundary(i, e.charIndex || 0, c);
+        } catch (_) {}
+      };
       if (i === chunks.length - 1) {
         u.onend = () => { clearTimeout(guard); fire(); };
         u.onerror = () => { clearTimeout(guard); fire(); };
@@ -4458,12 +4791,19 @@
     Promise.all(
       chunks.map((c) =>
         fetch("/api/tts?q=" + encodeURIComponent(c), { cache: "force-cache" })
-          .then((r) => { if (!r.ok) throw new Error("tts " + r.status); return r.blob(); })
+          .then((r) => {
+            if (!r.ok) throw new Error("tts " + r.status);
+            let w = null;
+            try { const hh = r.headers.get("X-TTS-Words"); if (hh) w = JSON.parse(atob(hh)); } catch (_) {}
+            return r.blob().then((b) => ({ b: b, w: w }));
+          })
       )
     )
-      .then((blobs) => {
+      .then((items) => {
         if (gen !== ttsGen) return;
         ttsProxyFails = 0;
+        const blobs = items.map((it) => it.b);
+        try { kalaSetChunks(items.map((it) => it.w || [])); KALA.mode = "time"; } catch (_) {}
         let idx = 0;
         let cur = null;
         let done = false;
@@ -4491,8 +4831,13 @@
           ttsAudio = a;
           const at = idx;
           idx++;
-          a.onended = next;
+          KALA.at = at;
+          a.onended = () => {
+            try { KALA.accumMs += (isFinite(a.duration) && a.duration > 0 ? a.duration : kalaChunkSec(at)) * 1000; } catch (_) {}
+            next();
+          };
           a.onerror = () => { if (gen !== ttsGen) return; fallbackRest(at); };
+          try { seaAttachAnalyser(a); seaFxStart(); } catch (_) { seaFxStart(); }
           a.play().catch(() => { if (gen !== ttsGen) return; fallbackRest(at); });
         };
         next();
@@ -4501,11 +4846,16 @@
   }
 
   /* ---------- TTS: AI replies spoken aloud ---------- */
-  function speakIfOn(text, onend) {
+  function speakIfOn(text, onend, msgEl) {
     if (!ttsOn || !text) { if (onend) setTimeout(onend, 60); return; }
     try {
       ttsStopAll();
       const gen = ttsGen;
+      const fin = () => {
+        try { kalaStop(); } catch (_) {}
+        try { seaFxStop(); } catch (_) {}
+        if (onend) onend();
+      };
       // strip markdown/code for natural speech
       let clean = text
         .replace(/```[\s\S]*?```/g, " code block omitted ")
@@ -4517,32 +4867,19 @@
         .trim();
       // never speak emojis/symbols (TTS reads them out as words)
       clean = clean.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}\u{203C}\u{2049}\u{200D}\u{FE0F}\u{20E3}\u00A9\u00AE\u2122]/gu, " ");
-      // Roman Urdu -> phonetic English so the voice says words like a real person
-      const PHON = {
-        "hai": "hay", "hain": "hayn", "mein": "mayn",
-        "theek": "teek", "thik": "teek", "thoda": "toda", "tha": "tah", "thi": "tee",
-        "acha": "achah", "achha": "achah", "accha": "achah",
-        "bhai": "bhey",
-        "kaise": "kaysay", "kaisay": "kaysay", "kaisa": "kaysa", "kaisi": "kaysi",
-        "nahi": "nayhee", "nahin": "nayheen",
-        "phir": "pir", "gaya": "gayah", "gaye": "gayay",
-        "bahut": "bahoot", "saath": "saat", "waqt": "vaqt", "kaun": "kawn",
-        "ye": "yeh", "ghalat": "gahlat", "galat": "gahlat", "baitho": "bayto",
-        "bohot": "bahoot", "bohat": "bahoot", "hua": "hooah",
-        "qismat": "kismat", "tareeqa": "tareeka", "aqal": "akal", "qareeb": "kareeb",
-        "zyada": "ziyada", "ziada": "ziyada", "kismat": "kisamat"
-      };
+      // Roman Urdu -> phonetic English (PHON_MAP lives at module scope — shared with karaoke)
       clean = clean.replace(/[A-Za-z][A-Za-z']*/g, (w) => {
-        const r = PHON[w.toLowerCase()];
+        const r = PHON_MAP[w.toLowerCase()];
         if (!r) return w;
         return (w[0] === w[0].toUpperCase() && w[0] !== w[0].toLowerCase()) ? r[0].toUpperCase() + r.slice(1) : r;
       });
       clean = clean.replace(/\s+/g, " ").trim().slice(0, 1200);
       if (!clean) { if (onend) setTimeout(onend, 60); return; }
+      try { kalaStart(msgEl || null); } catch (_) {}
       const startBrowser = () => {
         if (gen !== ttsGen) return;
-        if ("speechSynthesis" in window) ttsBrowserSpeak(clean, onend);
-        else if (onend) setTimeout(onend, 60);
+        if ("speechSynthesis" in window) ttsBrowserSpeak(clean, fin);
+        else if (fin) setTimeout(fin, 60);
       };
       const onProxyFail = () => {
         if (gen !== ttsGen) return;
@@ -4552,8 +4889,12 @@
       };
       // smooth mp3 first; after 3 fails cool down for 60s, then browser voice
       if (ttsProxyFails >= 3 && Date.now() < ttsProxyCoolUntil) { startBrowser(); return; }
-      ttsAudioSpeak(clean, onend, onProxyFail, gen);
-    } catch (_) { if (onend) onend(); }
+      ttsAudioSpeak(clean, fin, onProxyFail, gen);
+    } catch (_) {
+      try { kalaStop(); } catch (_) {}
+      try { seaFxStop(); } catch (_) {}
+      if (onend) onend();
+    }
   }
 
   function setTts(on) {
@@ -5974,7 +6315,7 @@ print("POWERED BY SEA")`,
       // speak the reply if voice mode is on
       if (ttsOn && pending.content && !pending.content.startsWith("⚠️")) {
         if (callActive) { callSetStatus("Speaking…"); callOverlay.classList.remove("listening"); callTranscript.textContent = "SEA AI: " + pending.content.slice(0, 160); }
-        speakIfOn(pending.content, () => { if (callActive) callRestartListen(); });
+        speakIfOn(pending.content, () => { if (callActive) callRestartListen(); }, messagesEl.lastElementChild);
       } else if (callActive) {
         callRestartListen();
       }
@@ -6706,7 +7047,7 @@ print("POWERED BY SEA")`,
     }
     if (btn.classList.contains("speak")) {
       const txt = (m.display || m.content || "").replace(/\s+/g, " ").trim().slice(0, 600);
-      if (txt) { const prev = ttsOn; ttsOn = true; speakIfOn(txt, () => { ttsOn = prev; }); if (!prev) toast("Speaking…", "ok"); }
+      if (txt) { const prev = ttsOn; ttsOn = true; speakIfOn(txt, () => { ttsOn = prev; }, btn.closest(".msg")); if (!prev) toast("Speaking…", "ok"); }
       return;
     }
     if (btn.classList.contains("regen")) { regenerate(); return; }
@@ -6723,7 +7064,7 @@ print("POWERED BY SEA")`,
     }
   }); // bubble phase: per-node handlers run first + stopPropagation; this is backup only
 
-  sendBtn.addEventListener("click", () => { sendBurst(); sendMessage(); });
+  sendBtn.addEventListener("click", () => { sendBurst(); sendRip(); sendMessage(); });
   input.addEventListener("input", autoGrow);
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {

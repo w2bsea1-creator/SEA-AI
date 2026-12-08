@@ -149,10 +149,16 @@ const server = http.createServer(async (req, res) => {
       // 1) Microsoft Azure Neural voice via Edge protocol (keyless) — fail -> 60s cooldown
       if (Date.now() >= edgeDownUntil) {
         try {
-          const neural = await edgeTts.synth(q);
-          if (neural && neural.length > 400) {
-            res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": neural.length, "Cache-Control": "public, max-age=604800, s-maxage=604800", "X-TTS-Source": "edge", "X-TTS-Voice": edgeTts.DEFAULT_VOICE });
-            res.end(neural);
+          const neural = await edgeTts.synth(q, { wantWords: true });
+          if (neural && neural.audio && neural.audio.length > 400) {
+            const hdrs = { "Content-Type": "audio/mpeg", "Content-Length": neural.audio.length, "Cache-Control": "public, max-age=604800, s-maxage=604800", "X-TTS-Source": "edge", "X-TTS-Voice": edgeTts.DEFAULT_VOICE };
+            if (neural.words && neural.words.length) {
+              // karaoke timeline: [[word, offsetTicks(100ns), durTicks], ...] -> ms compact
+              const compact = neural.words.map((w) => [w[0], Math.round(w[1] / 10000), Math.round(w[2] / 10000)]);
+              hdrs["X-TTS-Words"] = Buffer.from(JSON.stringify(compact)).toString("base64");
+            }
+            res.writeHead(200, hdrs);
+            res.end(neural.audio);
             return;
           }
         } catch (ee) { edgeDownUntil = Date.now() + 60000; }
