@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-61";
+  const SEA_BUILD = "20261205-62";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -12,7 +12,6 @@
   const menuBtn = $("#menuBtn");
   const newChatBtn = $("#newChatBtn");
   const clearBtn = $("#clearBtn");
-  const replayVoiceBtn = $("#replayVoiceBtn");
   const historyList = $("#historyList");
   const messagesEl = $("#messages");
   const emptyState = $("#emptyState");
@@ -100,7 +99,6 @@
   let activeId = null;
   let streaming = false;
   let abortCtrl = null;
-  let welcomed = false;
   let ttsOn = false;
   let ttsAudio = null;        // current <audio> element (smooth mp3 path)
   let ttsKeepAlive = null;    // Chrome resume() keep-alive timer (browser path)
@@ -1789,7 +1787,6 @@
     { id: "researchBtn", label: "Deep research", grp: "Topbar" },
     { id: "callBtn", label: "Voice call", grp: "Topbar" },
     { id: "ttsBtn", label: "AI voice", grp: "Topbar" },
-    { id: "replayVoiceBtn", label: "Replay welcome", grp: "Topbar" },
     { id: "exportBtn", label: "Export chat", grp: "Topbar" },
     { id: "dlTopBtn", label: "Download app", grp: "Topbar" },
     { id: "focusBtn", label: "Focus mode", grp: "Topbar" },
@@ -4369,27 +4366,6 @@
     return null;
   }
 
-  /* ---------- Voice: WELCOME TO SEA AI ---------- */
-  function speakWelcome() {
-    if (!("speechSynthesis" in window)) return false;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance("Welcome to SEA AI");
-      u.rate = 0.95;
-      u.pitch = 1.05;
-      u.lang = "en-US";
-      const voices = window.speechSynthesis.getVoices();
-      const pref =
-        voices.find((v) => /en[-_](US|GB)/i.test(v.lang) && /female|zira|samantha|google uk english female/i.test(v.name)) ||
-        voices.find((v) => /^en/i.test(v.lang) && /google/i.test(v.name)) ||
-        voices.find((v) => /^en/i.test(v.lang));
-      if (pref) u.voice = pref;
-      window.speechSynthesis.speak(u);
-      welcomed = true;
-      return true;
-    } catch (_) { return false; }
-  }
-
   // warm up voice list (Chrome needs this)
   if ("speechSynthesis" in window) {
     window.speechSynthesis.getVoices();
@@ -5335,7 +5311,6 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>', label: "Search in this chat", hint: "Ctrl+F", run: () => { const b = $("#chatSearchBtn"); b && b.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>', label: "Raise creativity (more imaginative)", hint: "", run: () => { creativity = Math.min(100, creativity + 15); const tr = $("#tempRange"); if (tr) tr.value = creativity; const tv = $("#tempVal"); if (tv) tv.textContent = creativity; save(); toast("Creativity → " + creativity, "ok"); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>', label: "Lower creativity (more focused)", hint: "", run: () => { creativity = Math.max(0, creativity - 15); const tr = $("#tempRange"); if (tr) tr.value = creativity; const tv = $("#tempVal"); if (tv) tv.textContent = creativity; save(); toast("Creativity → " + creativity, "ok"); } },
-      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>', label: "Replay welcome voice", hint: "", run: () => speakWelcome() },
       ...Object.keys(PERSONAS).map((k) => ({
         ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8c3-4 6 4 10 0s7-4 10 0"/><path d="M2 14c3-4 6 4 10 0s7-4 10 0"/><path d="M2 20c3-4 6 4 10 0s7-4 10 0" opacity=".55"/></svg>',
         label: "Persona: " + (personaSelect.querySelector(`option[value="${k}"]`)?.textContent || k),
@@ -6086,7 +6061,7 @@ print("POWERED BY SEA")`,
       if (!splash.classList.contains("hide")) enterApp();
     }, 3200);
   } else {
-    // Mark session as welcomed so replay-on-return never fires
+    // returning from download/about — splash already seen, skip it
     try { sessionStorage.setItem("sea_ai_splash", "1"); } catch (_) {}
   }
 
@@ -6100,7 +6075,6 @@ print("POWERED BY SEA")`,
     if (c) { c.messages = []; c.title = "New Chat"; }
     renderMessages(); renderHistory(); save();
   });
-  replayVoiceBtn.addEventListener("click", speakWelcome);
 
   // --- Advanced pack handlers ---
   micBtn.addEventListener("click", toggleMic);

@@ -3332,13 +3332,22 @@ pre{max-width:100%}
 
 /* ---------- shared morph button ---------- */
 .morph-btn{
-  background:linear-gradient(135deg, rgba(34,211,238,.16), rgba(236,72,153,.16));
-  border-color:color-mix(in srgb,var(--a1) 40%,transparent);
+  background:linear-gradient(135deg, rgba(34,211,238,.30), rgba(168,85,247,.30), rgba(236,72,153,.30));
+  border-color:rgba(168,85,247,.6);
 }
 .morph-btn:hover{
-  background:linear-gradient(135deg, rgba(34,211,238,.34), rgba(236,72,153,.34));
-  box-shadow:0 0 18px color-mix(in srgb,var(--a1) 45%,transparent);
+  background:linear-gradient(135deg, rgba(34,211,238,.52), rgba(168,85,247,.52), rgba(236,72,153,.52));
+  box-shadow:0 0 18px rgba(168,85,247,.5);
   transform:translateY(-1px) rotate(-8deg);
+}
+/* magic prompt = gold star (visually distinct from rainbow theme palette) */
+#magicBtn{
+  background:linear-gradient(135deg, rgba(251,191,36,.16), rgba(245,158,11,.16));
+  border-color:rgba(251,191,36,.45);
+}
+#magicBtn:hover{
+  background:linear-gradient(135deg, rgba(251,191,36,.34), rgba(245,158,11,.34));
+  box-shadow:0 0 16px rgba(251,191,36,.4);
 }
 body.theme-ghost .morph-btn{
   border-color:rgba(236,72,153,.65);
