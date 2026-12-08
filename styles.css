@@ -5105,3 +5105,10 @@ body.mic-live .mic-eq{display:flex}
   .mic-eq i,#composerWrap:has(#sendBtn.streaming)::after,.splash-welcome::after{animation:none!important}
   .splash-welcome::after{display:none}
 }
+
+
+/* ===== v69 FIX: rainbow Themes wand must survive .tb-cluster .icon-btn{background:transparent}
+   (0,2,0) and the aria-pressed active tint (0,3,0) — ID scope beats both ===== */
+#morphBtn{background:linear-gradient(135deg,#22d3ee 0%,#a855f7 52%,#ec4899 100%);border-color:transparent}
+#morphBtn[aria-pressed="true"]{background:linear-gradient(135deg,#22d3ee 0%,#a855f7 52%,#ec4899 100%);box-shadow:0 0 16px rgba(168,85,247,.7)}
+#morphBtn:hover{background:linear-gradient(135deg,#67e8f9 0%,#c084fc 52%,#f472b6 100%);box-shadow:0 0 20px rgba(168,85,247,.65);border-color:transparent}
