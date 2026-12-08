@@ -3332,13 +3332,16 @@ pre{max-width:100%}
 
 /* ---------- shared morph button ---------- */
 .morph-btn{
-  background:linear-gradient(135deg, rgba(34,211,238,.30), rgba(168,85,247,.30), rgba(236,72,153,.30));
-  border-color:rgba(168,85,247,.6);
+  background:linear-gradient(135deg,#22d3ee 0%,#a855f7 52%,#ec4899 100%);
+  border-color:transparent;
+  color:#fff;
+  box-shadow:0 2px 12px rgba(168,85,247,.45);
 }
 .morph-btn:hover{
-  background:linear-gradient(135deg, rgba(34,211,238,.52), rgba(168,85,247,.52), rgba(236,72,153,.52));
-  box-shadow:0 0 18px rgba(168,85,247,.5);
+  background:linear-gradient(135deg,#67e8f9 0%,#c084fc 52%,#f472b6 100%);
+  box-shadow:0 0 20px rgba(168,85,247,.65);
   transform:translateY(-1px) rotate(-8deg);
+  filter:brightness(1.08);
 }
 /* magic prompt = gold star (visually distinct from rainbow theme palette) */
 #magicBtn{
