@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="styles.css?v=20261205-67" />
+  <link rel="stylesheet" href="styles.css?v=20261205-68" />
 </head>
 <body>
 
@@ -293,6 +293,7 @@
       </header>
 
       <div id="stage">
+      <div class="scroll-meter" id="scrollMeter" aria-hidden="true"><i></i></div>
       <canvas id="fxCanvas" aria-hidden="true"></canvas>
       <div id="statHud" class="stat-hud hidden" aria-hidden="true">
         <span class="hud-dot"></span>
@@ -783,13 +784,15 @@ console.log("POWERED BY SEA");</textarea>
   </div>
 
   <div class="sea-eq" id="seaEq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="mic-eq" id="micEq" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="sea-cursor" id="seaCursor" aria-hidden="true"><i></i></div>
 
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
 /* Auto-reload once when app.js build changes (kills stale SW/HTTP cache) */
 (function () {
-  var BUILD = "20261205-67";
+  var BUILD = "20261205-68";
   try {
     var prev = localStorage.getItem("sea_build");
     if (prev && prev !== BUILD) {
@@ -891,7 +894,7 @@ console.log("POWERED BY SEA");</textarea>
   <button id="cpReopen" class="cp-reopen hidden" type="button" aria-label="Open Customise your AI" title="Customise your AI">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>
   </button>
-<script src="app.js?v=20261205-67"></script>
+<script src="app.js?v=20261205-68"></script>
   <script>
     // PWA: register service worker
     if ("serviceWorker" in navigator) {

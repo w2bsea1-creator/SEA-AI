@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-67";
+  const SEA_BUILD = "20261205-68";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -742,7 +742,7 @@
       e.stopPropagation();
       const txt = (m.type === "image" || m.type === "video") ? (m.mediaUrl || m.prompt || m.content || "") : (m.content || "");
       const lbl = copyBtn.querySelector(".lbl");
-      const done = () => { if (lbl) { lbl.textContent = "Copied!"; setTimeout(() => (lbl.textContent = "Copy"), 1400); } toast("Copied to clipboard", "ok"); };
+      const done = () => { if (lbl) { lbl.textContent = "Copied!"; setTimeout(() => (lbl.textContent = "Copy"), 1400); } toast("Copied to clipboard", "ok"); seaConfetti(22); };
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           await navigator.clipboard.writeText(txt);
@@ -1642,6 +1642,131 @@
     } catch (_) {}
   }
 
+  /* ----- Crazy Pack 2: cursor comet · magnetic tilt · scroll meter · confetti · fly-in ----- */
+  (function seaCursorInit() {
+    try {
+      if (SEA_REDUCED) return;
+      if (!window.matchMedia || !window.matchMedia("(pointer: fine)").matches) return;
+      const el = document.getElementById("seaCursor");
+      const dot = el ? el.firstElementChild : null;
+      if (!el || !dot) return;
+      let tx = -100, ty = -100, lx = -100, ly = -100, dx = -100, dy = -100;
+      let raf = 0, lastMove = 0, seen = false;
+      const loop = () => {
+        raf = 0;
+        lx += (tx - lx) * 0.22;
+        ly += (ty - ly) * 0.22;
+        el.style.transform = "translate3d(" + lx.toFixed(1) + "px," + ly.toFixed(1) + "px,0)";
+        dx = tx - lx; dy = ty - ly;
+        dot.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0)";
+        const idle = Math.abs(dx) < 0.4 && Math.abs(dy) < 0.4 && (performance.now() - lastMove) > 260;
+        if (!idle) raf = requestAnimationFrame(loop);
+      };
+      const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+      window.addEventListener("pointermove", (e) => {
+        tx = e.clientX; ty = e.clientY;
+        if (!seen) { seen = true; lx = tx; ly = ty; el.style.opacity = "1"; }
+        lastMove = performance.now();
+        kick();
+      }, { passive: true });
+      window.addEventListener("pointerout", (e) => { if (!e.relatedTarget) { el.style.opacity = "0"; } }, { passive: true });
+      document.addEventListener("pointerover", (e) => {
+        try {
+          const hot = e.target && e.target.closest && e.target.closest("button, a, [role=button], input, textarea, .func-card");
+          el.classList.toggle("hot", !!hot);
+        } catch (_) {}
+      }, { passive: true });
+      el.style.opacity = "0";
+    } catch (_) {}
+  })();
+
+  (function seaMagnetInit() {
+    try {
+      if (SEA_REDUCED) return;
+      let cur = null, pend = 0, lastE = null;
+      const clear = (n) => { if (n) { n.style.transform = ""; } };
+      const apply = () => {
+        pend = 0;
+        const e = lastE;
+        if (!e || !e.target || !e.target.closest) return;
+        const t = e.target.closest(".func-card, .gen-card, .icon-btn");
+        if (t !== cur) { clear(cur); cur = t || null; }
+        if (!cur || !cur.isConnected) { cur = null; return; }
+        const r = cur.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const nx = (e.clientX - r.left) / r.width - 0.5;
+        const ny = (e.clientY - r.top) / r.height - 0.5;
+        if (cur.classList.contains("icon-btn")) {
+          cur.style.transform = "translate(" + (nx * 7).toFixed(1) + "px," + (ny * 7 - 1).toFixed(1) + "px)";
+        } else {
+          cur.style.transform = "perspective(700px) rotateY(" + (nx * 10).toFixed(2) + "deg) rotateX(" + (-ny * 8).toFixed(2) + "deg) translateY(-2px)";
+        }
+      };
+      window.addEventListener("pointermove", (e) => {
+        lastE = e;
+        if (!pend) pend = requestAnimationFrame(apply);
+      }, { passive: true });
+      window.addEventListener("pointerout", (e) => { if (!e.relatedTarget) { if (pend) cancelAnimationFrame(pend); pend = 0; clear(cur); cur = null; } }, { passive: true });
+      window.addEventListener("blur", () => { if (pend) cancelAnimationFrame(pend); pend = 0; clear(cur); cur = null; });
+    } catch (_) {}
+  })();
+
+  (function seaMeterInit() {
+    try {
+      const meter = document.getElementById("scrollMeter");
+      const bar = meter ? meter.firstElementChild : null;
+      const chat = document.getElementById("chat");
+      if (!meter || !bar || !chat) return;
+      let pend = 0, hideT = 0;
+      const update = () => {
+        pend = 0;
+        try {
+          const max = chat.scrollHeight - chat.clientHeight;
+          const v = max > 8 ? Math.min(1, Math.max(0, chat.scrollTop / max)) : 0;
+          bar.style.transform = "scaleX(" + v.toFixed(4) + ")";
+          meter.classList.add("show");
+          clearTimeout(hideT);
+          hideT = setTimeout(() => meter.classList.remove("show"), 950);
+        } catch (_) {}
+      };
+      chat.addEventListener("scroll", () => { if (!pend) pend = requestAnimationFrame(update); }, { passive: true });
+    } catch (_) {}
+  })();
+
+  function seaConfetti(count) {
+    if (SEA_REDUCED) return;
+    try {
+      const cv = document.getElementById("fxCanvas");
+      if (!cv || !cv.parentElement) return;
+      const w = cv.parentElement.clientWidth, h = cv.parentElement.clientHeight;
+      if (!w || !h) return;
+      fxBurst(w / 2, h * 0.26, null, count || 36);
+    } catch (_) {}
+  }
+
+  function seaFlyIn(node) {
+    if (SEA_REDUCED || !node || !node.animate) return;
+    try {
+      const b = document.getElementById("sendBtn");
+      if (!b) return;
+      node.style.animation = "none"; // fly-in replaces the spring entrance
+      const nr = node.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
+      const dx = (br.left + br.width / 2) - (nr.left + Math.min(60, nr.width / 2));
+      const dy = (br.top + br.height / 2) - (nr.top + nr.height / 2);
+      if (!isFinite(dx) || !isFinite(dy)) return;
+      const anim = node.animate(
+        [
+          { transform: "translate(" + dx.toFixed(0) + "px," + dy.toFixed(0) + "px) scale(.9) rotate(2.5deg)", opacity: 0.35 },
+          { transform: "none", opacity: 1 }
+        ],
+        { duration: 540, easing: "cubic-bezier(.22,1.08,.36,1)" }
+      );
+      anim.onfinish = () => { try { node.style.animation = ""; } catch (_) {} };
+      setTimeout(() => { try { node.style.animation = ""; } catch (_) {} }, 700);
+    } catch (_) {}
+  }
+
   /* ---------- FX canvas: particle burst + voice-reactive waveform (single shared loop) ---------- */
   let fxRaf = 0;
   let fxParts = [];
@@ -2103,7 +2228,7 @@
     } catch (_) {}
     try { localStorage.setItem("sea_ai_morph_v1", String(uiMorph)); } catch (_) {}
     if (!silent) toast("UI Transform → " + MORPH_NAMES[uiMorph], uiMorph === 0 ? "" : "ok");
-    if (morphWipe) seaThemeWipe(morphOldBg);
+    if (morphWipe) { seaThemeWipe(morphOldBg); seaConfetti(38); }
   }
   function cycleMorph() { applyMorph(uiMorph + 1); }
 
@@ -3637,6 +3762,7 @@
           msg.mediaUrl = branded;
           save();
           refreshMediaNode(msg);
+          seaConfetti(44);
           speakIfOn("Here's the image you asked for.");
           return;
         } catch (_) { /* next attempt */ }
@@ -3723,6 +3849,7 @@
     msg.mediaUrl = results.find((r) => r) || "";
     save();
     refreshMediaNode(msg);
+    if (!msg.mediaError) seaConfetti(40);
     if (!msg.mediaError) toast("4 variations ready — SEA AI", "ok");
     else toast("Some variations failed — try again", "err");
   }
@@ -4145,6 +4272,7 @@
       bumpStat("video", 0);
       stats.videos = (stats.videos || 0) + 1;
       save();
+      seaConfetti(44);
       speakIfOn("Here's the video you asked for.");
       toast(`SEA AI video ready — ${res}p · ${dur}s`, "ok");
     } catch (e) {
@@ -4937,6 +5065,7 @@
     recognition.onstart = () => {
       listening = true;
       micBtn.classList.add("listening");
+      try { document.body.classList.add("mic-live"); } catch (_) {}
       baseText = callActive ? "" : (input.value ? input.value.replace(/\s*$/, "") + " " : "");
       if (!callActive) toast("Listening… speak now", "ok");
     };
@@ -4996,6 +5125,7 @@
   function stopListeningUI() {
     listening = false;
     micBtn.classList.remove("listening");
+    try { document.body.classList.remove("mic-live"); } catch (_) {}
   }
 
   function toggleMic() {
@@ -6140,7 +6270,9 @@ print("POWERED BY SEA")`,
       autoGrow();
       renderHistory();
       if (!reuseLastUser) {
-        messagesEl.appendChild(msgNode(c.messages[c.messages.length - 1]));
+        const un2 = msgNode(c.messages[c.messages.length - 1]);
+        messagesEl.appendChild(un2);
+        seaFlyIn(un2);
         scrollBottom();
       }
       save();
@@ -6176,7 +6308,9 @@ print("POWERED BY SEA")`,
         lastNode.remove(); // remove stale typing node if any
       }
     } else {
-      messagesEl.appendChild(msgNode(c.messages[c.messages.length - 2]));
+      const un = msgNode(c.messages[c.messages.length - 2]);
+      messagesEl.appendChild(un);
+      seaFlyIn(un);
     }
     messagesEl.appendChild(msgNode(pending));
     scrollBottom();

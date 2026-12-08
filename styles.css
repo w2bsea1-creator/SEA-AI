@@ -5066,3 +5066,42 @@ body.sea-live .sea-eq{display:flex}
   .msg .bubble::after,#themeSweep,.send-rip{display:none!important;animation:none!important}
   .msg{animation:none}
 }
+
+
+/* ===== Crazy Pack 2 v68 — GPU transforms/opacity only, active-time cost only ===== */
+/* scroll depth meter */
+.scroll-meter{position:absolute;top:0;left:0;right:0;height:3px;z-index:6;pointer-events:none;opacity:0;transition:opacity .45s ease}
+.scroll-meter.show{opacity:1}
+.scroll-meter i{display:block;height:100%;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,#22d3ee,#a855f7,#ec4899,#fbbf24)}
+/* magic cursor comet (fine pointers only) */
+.sea-cursor{display:none}
+@media (pointer:fine){
+  .sea-cursor{display:block;position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+    border:1.5px solid rgba(125,211,252,.85);box-shadow:0 0 14px rgba(56,189,248,.5),inset 0 0 8px rgba(167,139,250,.35);
+    pointer-events:none;z-index:300;will-change:transform;transition:width .18s ease,height .18s ease,margin .18s ease,border-color .18s ease}
+  .sea-cursor i{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:#7dd3fc;box-shadow:0 0 8px #22d3ee;will-change:transform}
+  .sea-cursor.hot{width:46px;height:46px;margin:-23px 0 0 -23px;border-color:rgba(236,72,153,.9);box-shadow:0 0 20px rgba(236,72,153,.55),inset 0 0 10px rgba(168,85,247,.4)}
+}
+@media (pointer:coarse){.sea-cursor{display:none!important}}
+/* mic listening bars (CSS-only while active) */
+.mic-eq{position:fixed;left:calc(50% + 66px);bottom:98px;transform:translateX(-50%);display:none;gap:4px;align-items:flex-end;z-index:125;pointer-events:none}
+body.mic-live .mic-eq{display:flex}
+.mic-eq i{display:block;width:4px;height:6px;border-radius:3px;background:linear-gradient(180deg,#34d399,#22d3ee);box-shadow:0 0 8px rgba(52,211,153,.6);animation:micBar .62s ease-in-out infinite alternate}
+.mic-eq i:nth-child(2){animation-delay:.18s}
+.mic-eq i:nth-child(3){animation-delay:.36s}
+@keyframes micBar{from{height:5px}to{height:22px}}
+@media (max-width:640px){.mic-eq{bottom:124px;left:calc(50% + 54px)}}
+/* streaming composer aura (opacity-only loop, active only while streaming) */
+#composerWrap::after{content:"";position:absolute;left:8%;right:8%;bottom:4px;height:66px;border-radius:20px;pointer-events:none;opacity:0;transition:opacity .45s ease;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--a1) 45%,transparent),0 0 30px color-mix(in srgb,var(--a1) 35%,transparent)}
+#composerWrap:has(#sendBtn.streaming)::after{opacity:1;animation:streamAura 1.5s ease-in-out infinite alternate}
+@keyframes streamAura{from{opacity:.4}to{opacity:1}}
+/* one-time splash shine */
+.splash-welcome{position:relative}
+.splash-welcome::after{content:"";position:absolute;inset:-2px;background:linear-gradient(110deg,transparent 32%,rgba(255,255,255,.5) 50%,transparent 68%);transform:translateX(-130%);animation:splashShine 1.5s .45s ease 1 forwards;pointer-events:none}
+@keyframes splashShine{to{transform:translateX(130%)}}
+@media (prefers-reduced-motion: reduce){
+  .sea-cursor{display:none!important}
+  .mic-eq i,#composerWrap:has(#sendBtn.streaming)::after,.splash-welcome::after{animation:none!important}
+  .splash-welcome::after{display:none}
+}
