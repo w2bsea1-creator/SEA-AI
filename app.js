@@ -1,7 +1,7 @@
 /* ================= SEA AI — App Logic ================= */
 (() => {
   "use strict";
-  const SEA_BUILD = "20261205-64";
+  const SEA_BUILD = "20261205-65";
 
   /* ---------- Elements ---------- */
   const $ = (s) => document.querySelector(s);
@@ -2416,9 +2416,6 @@
           case "image": closeModal($("#funcsModal")); input.focus(); toast("Describe the image you want — e.g. “a neon dolphin over a cyber city”", "ok"); break;
           case "video": closeModal($("#funcsModal")); input.focus(); toast("Describe the video — e.g. “ocean waves at sunset, 8 seconds”", "ok"); break;
           case "gallery": closeModal($("#funcsModal")); openGallery(); break;
-          case "studio": closeModal($("#funcsModal")); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); break;
-          case "chain": closeModal($("#funcsModal")); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); setTimeout(() => { const t = document.querySelector('.stab[data-tab="chain"]'); if (t) t.click(); }, 60); break;
-          case "remind": closeModal($("#funcsModal")); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); setTimeout(() => { const t = document.querySelector('.stab[data-tab="remind"]'); if (t) t.click(); }, 60); break;
           case "cmdk": closeModal($("#funcsModal")); openCmdk(); break;
           case "export": closeModal($("#funcsModal")); exportBtn.click(); break;
           case "projects": closeModal($("#funcsModal")); openProjectsManager(); break;
@@ -5280,11 +5277,6 @@ print("POWERED BY SEA")`,
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 4-6"/></svg>', label: "Toggle live stats HUD", hint: "ms · tokens · speed", run: () => { setHud(!hudOn); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', label: "All functions — full directory", hint: "every tool in one place", run: () => { closeSidebar(); openModal($("#funcsModal")); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>', label: "Transform UI (Ghost / Ocean)", hint: "morph theme + layout", run: () => { closeSidebar(); cycleMorph(); } },
-      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>', label: "Open SEA AI Studio (Knowledge / Personas / Data / Reminders / Chains)", hint: "", run: () => { closeSidebar(); try { renderKbList(); } catch (_) {} openModal($("#studioModal")); } },
-      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>', label: "Add document to Knowledge Base", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="kb"]'); if (t) t.click(); } },
-      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>', label: "Create custom persona", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="persona"]'); if (t) t.click(); } },
-      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="10"/></svg>', label: "Reminders", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="remind"]'); if (t) t.click(); } },
-      { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', label: "Prompt chains", hint: "", run: () => { closeSidebar(); openModal($("#studioModal")); const t = document.querySelector('.stab[data-tab="chain"]'); if (t) t.click(); } },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>', label: webOn ? "Turn OFF live web search" : "Turn ON live web search", hint: "Ctrl+Shift+W", run: () => setWeb(!webOn) },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>', label: ttsOn ? "Turn OFF AI voice" : "Turn ON AI voice", hint: "Ctrl+Shift+V", run: () => setTts(!ttsOn) },
       { ico: '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>', label: "Start voice call", hint: "", run: () => startCall() },
@@ -6669,13 +6661,6 @@ print("POWERED BY SEA")`,
   if (memoryBtn) memoryBtn.addEventListener("click", () => { closeSidebar(); openMemoryManager(); });
   const projectsBtn = $("#projectsBtn");
   if (projectsBtn) projectsBtn.addEventListener("click", () => { closeSidebar(); openProjectsManager(); });
-  const studioBtn = $("#studioBtn");
-  if (studioBtn) studioBtn.addEventListener("click", () => {
-    closeSidebar();
-    try { renderKbList(); } catch (_) {}
-    openModal($("#studioModal"));
-  });
-
   // Delegated backup: msg action buttons (works even if per-node bind missed)
   messagesEl.addEventListener("click", (e) => {
     const btn = e.target.closest(".msg-actions .mini-btn");
@@ -6804,10 +6789,7 @@ print("POWERED BY SEA")`,
   renderMessages();
   try { const fb = document.getElementById("folderBar"); if (fb) renderFolderBar(); } catch (_) {}
   try { refreshPersonaOptions(); } catch (_) {}
-  try { renderKbList(); } catch (_) {}
   try { syncHeroUI(); } catch (_) {}
-  try { renderRemList(); } catch (_) {}
-  try { renderChainList(); } catch (_) {}
   try { renderCpList(); } catch (_) {}
   try { setInterval(tickReminders, 20000); } catch (_) {}
   // ChatGPT-style sidebar: restore collapse preference (desktop only)
@@ -6844,7 +6826,6 @@ print("POWERED BY SEA")`,
   try { bindCanvasUI(); } catch (_) {}
   try { bindMemoryUI(); } catch (_) {}
   try { bindProjectUI(); } catch (_) {}
-  try { bindStudioUI(); } catch (_) {}
   try {
     const rb = $("#researchBtn");
     if (rb) {
